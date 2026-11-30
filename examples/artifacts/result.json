@@ -1,0 +1,51 @@
+{
+  "schema": "agent-planning.result",
+  "schemaVersion": 2,
+  "requestId": "sample-planning-1",
+  "inputHash": "40587184a20b02c60702bddb297bd74d809701bf90c94a7f0dd1d74fc855a991",
+  "phase": "plan",
+  "status": "ready",
+  "artifacts": [
+    {
+      "id": "plan-1",
+      "projectId": "sample-project",
+      "kind": "plan",
+      "path": "examples/artifacts/plan.md",
+      "revision": "example-v1",
+      "sha256": "5f1aeccceb33f1a160e790dc2ec902190c905ffba4b2ebbcc364677161cba2b9"
+    },
+    {
+      "id": "test-1",
+      "projectId": "sample-project",
+      "kind": "test-spec",
+      "path": "examples/artifacts/test-spec.md",
+      "revision": "example-v1",
+      "sha256": "358075cf02db4bb756f1e455a78b42c3fc98b806df3bb77b4a26d97f68f0e91a"
+    }
+  ],
+  "questions": [],
+  "projectId": "sample-project",
+  "resultId": "sample-result-1",
+  "binding": {
+    "owner": "code-agent",
+    "workId": "SAMPLE-1",
+    "target": "doc/work/SAMPLE-1",
+    "cycle": 1,
+    "requirementRevision": 1,
+    "taskId": "plan:1",
+    "dispatchId": "sample-dispatch-1",
+    "attempt": 1,
+    "upstream": {
+      "missionId": "mission-sample",
+      "taskId": "project-task-1",
+      "attemptId": "master-attempt-1",
+      "planVersion": 1
+    },
+    "subject": {
+      "kind": "planning",
+      "phase": "plan",
+      "sourceInputHash": "sha256:aaaaaaaaaaaaaaaa",
+      "planHash": null
+    }
+  }
+}

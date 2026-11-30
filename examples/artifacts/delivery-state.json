@@ -1,0 +1,36 @@
+{
+  "schema": "agent-worker.delivery",
+  "schemaVersion": 1,
+  "revision": 0,
+  "identity": {
+    "worker": "agent-planning",
+    "requestVersion": 2,
+    "projectId": "sample-project",
+    "requestId": "sample-planning-1",
+    "inputHash": "40587184a20b02c60702bddb297bd74d809701bf90c94a7f0dd1d74fc855a991",
+    "binding": {
+      "owner": "code-agent",
+      "workId": "SAMPLE-1",
+      "target": "doc/work/SAMPLE-1",
+      "cycle": 1,
+      "requirementRevision": 1,
+      "taskId": "plan:1",
+      "dispatchId": "sample-dispatch-1",
+      "attempt": 1,
+      "upstream": {
+        "missionId": "mission-sample",
+        "taskId": "project-task-1",
+        "attemptId": "master-attempt-1",
+        "planVersion": 1
+      },
+      "subject": {
+        "kind": "planning",
+        "phase": "plan",
+        "sourceInputHash": "sha256:aaaaaaaaaaaaaaaa",
+        "planHash": null
+      }
+    }
+  },
+  "status": "pending",
+  "receipt": null
+}
