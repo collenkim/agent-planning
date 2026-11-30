@@ -10,4 +10,4 @@
 
 출력은 영향 범위·대안·설계 결정·계약·위험·검증 방향이다. 구현 코드와 실행 상태를 변경하지 않는다.
 
-v2 결과는 요청의 projectId·requestId·binding을 그대로 반환하고 requestHash(request)를 inputHash로 사용한다. resultId는 재전송 시 유지한다. 새 배정의 식별자로 이전 결과를 다시 제출하지 않는다. 수신 영수증·작업·승인 상태는 호출자가 관리한다.
+execute에서는 제공된 JSON Schema에 맞는 status·questions·documents 초안만 반환한다. 배정 식별자·해시·파일 경로·수신 영수증을 만들지 않는다. 호출자가 문서 발행 후 v2 결과로 연결하며 작업·승인 상태를 관리한다.
