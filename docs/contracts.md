@@ -19,6 +19,9 @@ binding·원본 매핑·수신 규약은 [공통 인계 계약](../../code-agent
 | prepare-verified-acceptance <request.json> <result.json> <delivery-state.json> <policy.json> | 현재 배정과 파일을 함께 검사한 수신 제안 |
 | preflight <host.json> | 호스트 버전만 확인, 모델 호출 없음 |
 | execute <request.json> <policy.json> <host.json> | v2 파일 검증·호스트 호출·출력 계약 검증, 파일·작업 상태 저장 없음 |
+| verify-draft <request.json> <draft.json> <policy.json> | 요구·설계·계획의 원문·근거·연결 검사 |
+| verify-execution <request.json> <execution.json> <policy.json> | 실행 봉투 v2·입력·프롬프트·출력 재대조 |
+| publish <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json> | 현재 배정을 대조하여 새 산출물 묶음 발행·결과 v2 반환 |
 | help | 명령 목록 |
 
 stdout은 JSON 하나다. 종료 코드는 성공 0, JSON·계약·호스트 실행 오류 1, 사용법 오류 2, 파일 접근 오류 3이다. validate는 status: valid, validation: contract-only를 반환한다. prepare-acceptance는 status: eligible, validation: delivery-contract-only와 expectedRevision·expectedStateHash·nextState를 반환한다. 입력 파일은 수정하지 않는다.
@@ -81,6 +84,6 @@ OS 읽기 성공은 업무 권한 부여가 아니다. 호출자의 허용 목�
 
 ## 호스트 실행
 
-설정·제한·실행 증거·오류는 [공통 실행 계약](../../code-agent/doc/worker-execution.md)을 따른다. execute는 v2만 받고 status: executed, validation: host-and-draft를 반환한다. preflight는 버전 검사이며 인증·모델 성공을 보장하지 않는다.
+설정·제한·실행 증거·오류는 [공통 실행 계약](../../code-agent/doc/worker-execution.md)을 따른다. execute는 요청 v2만 받고 validation: planning-traceability를 반환한다. 모델을 호출하면 status: executed, 필수 선행 입력이 없으면 status: needs-context다. preflight는 버전 검사이며 인증·모델 성공을 보장하지 않는다.
 
-실행 봉투는 schema: agent-planning.execution, schemaVersion: 1이며 requestId·projectId·inputHash·binding·verification·execution·draft·draftHash·publication: pending을 갖는다. draft는 status·questions·documents(id/kind/content)다. 파일 경로·해시가 없는 인라인 초안으로, agent-planning.result와 다르다. 산출물 발행 후 정식 결과로 변환하는 단계는 후속 작업이다.
+실행 봉투 v2의 필드와 구조화 초안·발행 정책은 [산출물과 발행](publication.md)이 정본이다. execute는 파일을 쓰지 않고 publish가 별도 정책으로 문서와 정식 결과 v2를 발행한다. 이전 실행 봉투 v1은 새 발행에 쓰지 않는다. 요청·결과 v1/v2의 기존 검사와 해시는 유지한다.

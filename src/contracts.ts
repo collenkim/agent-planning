@@ -6,6 +6,7 @@ import {
   newDeliveryState, prepareDelivery, type DeliveryState, type AcceptanceProposal,
 } from '@code-agent/worker-contracts';
 import * as v1 from './contracts-v1.js';
+import { planningCapabilities } from './planning-schema.js';
 
 export { ArtifactSchema, type Artifact } from './contracts-v1.js';
 export { ContractError, assertCurrentDelivery } from '@code-agent/worker-contracts';
@@ -91,5 +92,6 @@ export const capabilities = {
   requestVersions: [1, 2], resultVersions: [1, 2], acceptanceVersions: [2],
   deliveryStateVersion: 1,
   artifactVerification: artifactCapabilities,
-  commands: [...v1.capabilities.commands, 'prepare-acceptance', 'verify-request', 'verify-result', 'prepare-verified-acceptance', 'preflight', 'execute'],
+  planning: planningCapabilities,
+  commands: [...v1.capabilities.commands, 'prepare-acceptance', 'verify-request', 'verify-result', 'prepare-verified-acceptance', 'preflight', 'execute', 'verify-draft', 'verify-execution', 'publish'],
 } as const;

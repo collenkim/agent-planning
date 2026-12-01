@@ -13,6 +13,8 @@ if (process.env.CODE_AGENT_LIVE_EVAL !== '1') {
   process.once('SIGINT', cancel); process.once('SIGTERM', cancel);
   try {
     const request = JSON.parse(readFileSync(new URL('../artifacts/request.json', import.meta.url), 'utf8'));
+    // 단일 입력 예제는 요구 분석으로 실행한다. 설계·계획에는 선행 산출물이 필요하다.
+    request.phase = 'requirements'; request.binding.subject.phase = 'requirements';
     const config = JSON.parse(readFileSync(process.argv[2], 'utf8'));
     const policy = {
       schema: 'agent-worker.artifact-policy', schemaVersion: 1, requestHash: requestHash(request),

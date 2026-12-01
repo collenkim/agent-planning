@@ -1,0 +1,77 @@
+# 요구·설계·계획 산출물과 발행
+
+execute는 구조화 초안을 반환한다. publish는 호출자가 허용한 새 폴더에 문서 묶음을 발행하고 agent-planning.result v2로 변환한다. 기존 code-agent 작업 문서·승인·단계 상태에 반영하는 연결은 별도다.
+
+## 초안과 검사
+
+agent-planning.draft v2는 phase, status, questions, assumptions, requirements, decisions, plan, testCases를 갖는다. 기존 요청·결과 v1/v2 계약은 유지한다. 이전 실행 봉투 v1의 자유 문서 초안은 새 발행 입력으로 받지 않는다.
+
+- 요구는 R ID·제목·설명·사용자 원문 인용·AC의 given/when/then을 갖는다. ready는 사용자 원문의 비공백 글자를 인용으로 모두 덮어야 한다. 문자 대조는 의미상 누락이나 올바른 요구 해석의 증명이 아니다.
+- 설계는 요구 ID·결정·대안·위험·검증 방향과 실제 입력의 artifactId·줄 범위·정확한 인용을 갖는다. 줄 구분은 CRLF/CR을 LF로 정규화한다.
+- 계획은 파일·작업·선행 관계·단계 순서·보존 조건·규칙·충돌·이유를 갖는다. 모든 파일과 작업, AC→작업→TC 연결을 검사하며 중복·순환·알 수 없는 참조·보존 조건 축소를 거부한다.
+- TC는 수준, 정상/실패/경계/회귀 분류, AC·작업 연결, 선행 조건·행동·기대 결과·명령을 갖는다. 명령은 실행하지 않는다. 작성한 TC의 업무적 충분성은 별도 리뷰 대상이다.
+- 선행 자료에 발행된 구조화 초안이 있으면 다음 단계에서 그 R/AC·내용과 설계를 바꾸거나 가정을 누락할 수 없다. 기존 Markdown 입력은 파일·인용을 검사하지만 구조화 초안과 같은 필드 비교는 하지 않는다.
+- 설계에는 requirements, 계획에는 requirements와 design 입력이 필요하다. 빠지면 모델 호출 없이 needs-context와 질문을 반환한다. needs-context/needs-decision은 수신하거나 발행해도 승인·완료가 아니다.
+
+## 명령
+
+```text
+verify-draft <request.json> <draft.json> <input-policy.json>
+verify-execution <request.json> <execution.json> <input-policy.json>
+publish <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json>
+```
+
+실행 봉투 v2는 requestId·projectId·resultId·inputHash·binding·verification·origin·modelCalled·execution·draft·draftHash·publication: pending을 담는다. 모델 호출이면 resultId는 실행 runId다. 입력 부족이면 origin: input-check, execution: null이다.
+
+verify-execution과 publish는 현재 입력 바이트·정책, 역할 지침·JSON Schema를 포함한 프롬프트 해시, 출력 해시와 초안, 세션·턴·실행 시각을 다시 대조한다. 해시로 실제 실행 주체를 인증하지 않는다. 호출자는 신뢰하는 직접 실행 경로에서 받은 봉투를 사용한다.
+
+## 발행 정책
+
+정책은 모델 출력과 분리한 신뢰 입력이다. 입력 정책과 별개로 쓰기 위치를 명시한다.
+
+```json
+{
+  "schema": "agent-planning.publication-policy",
+  "schemaVersion": 1,
+  "requestHash": "<requestHash(request)의 SHA-256>",
+  "executionHash": "<실행 봉투 전체 contentHash의 SHA-256>",
+  "projectId": "<요청 프로젝트>",
+  "root": "<입력 정책에 등록한 해당 프로젝트의 실제 절대 루트>",
+  "directory": "artifacts/planning",
+  "revision": "snapshot-1",
+  "limits": { "maxFileBytes": 1048576, "maxTotalBytes": 4194304 }
+}
+```
+
+위 해시는 자리표시자다. directory와 상위 폴더는 호출자가 미리 만들어 둔다. 루트 자체·경로 이탈·장치 경로·.git/.code-agent/.agents/.codex/.claude 경로·링크/junction은 거부한다. 발행 루트는 입력 정책의 같은 프로젝트 루트와 일치해야 한다. 파일당 한도는 최대 1 MiB, 전체 한도는 최대 8 MiB다.
+
+발행 경로는 `<directory>/planning-<executionHash>/`로 코드가 정한다. 모델은 발행 파일명을 정하지 않는다.
+
+| 파일 | 내용 |
+|---|---|
+| draft.json | 검사한 구조화 초안 |
+| 01-requirements.md | 요구·원문 인용·범위·보존 조건·가정·질문 |
+| 03-design.md / 04-functional.md | 설계 결정·근거와 수락 기준 |
+| plan.json / 07-test-spec.md | 파일·작업·순서와 TC·예정 명령. 실행 결과는 NOT_RUN |
+| source-request.txt | 원문 바이트를 UTF-8로 보존한 문자열 |
+| execution.json / result.json / publication.json | 실행 봉투·v2 결과·묶음 파일 해시와 정책 해시 |
+
+초안에 존재하는 단계 산출물만 렌더한다. plan.json은 domain이 있으면 기존 feature 필드, 없으면 refactor 공통 필드로 렌더한다. 실제 작업 종류·manifest·전체 문서·독립 검증 명령·승인 조건은 기존 code-agent 게이트가 별도로 검사해야 한다. 02 영향 분석이나 기존 지시서 출처 ID를 만들어 내지 않는다.
+
+## 저장·재시도·수신
+
+publish는 전달받은 현재 배정과 대조한 뒤 배정별 실행 해시의 파일 잠금을 독점 생성한다. 같은 부모의 임시 폴더에 모든 파일을 쓰고, 입력과 현재 배정 스냅샷을 다시 확인한 뒤 디렉터리 rename으로 공개한다. 저장 실패 시 자신이 만든 임시 폴더만 정리한다. 기존 묶음·원본·상태 파일은 덮어쓰지 않는다.
+
+같은 봉투·정책의 재발행은 기존 파일 목록·일반 파일 여부·하드 링크 여부·바이트 전체를 대조하고 같은 결과를 반환한다. 하나라도 다르면 publication-conflict다. 기존 잠금은 publication-busy이며 자동으로 빼앗지 않는다.
+
+결과는 publication·result·acceptance: pending·expectedRevision·expectedStateHash다. 파일 발행은 수신 완료가 아니다. 호출자는 자신의 배정 잠금 안에서 최신 상태를 제공하고, 발행 뒤 prepare-verified-acceptance와 저장 직전 CAS로 영수증·업무 결과를 원자 저장한다. 수신 정책에는 발행된 출력 경로와 revision을 별도로 허용해야 한다. 워커는 delivery 상태를 저장하지 않는다.
+
+취소·교체된 배정, 이미 수신한 결과는 발행 전에 거부한다. 기존 prepare-acceptance는 결과 계약 검사이며 실행 봉투의 출처 검증을 대신하지 않는다.
+
+## 오류와 한계
+
+planning-draft-invalid, planning-reference-invalid, planning-evidence-mismatch, planning-coverage-missing, planning-execution-mismatch는 초안·연결·근거·실행 불일치다. publication-policy-invalid, publication-limit, publication-busy, publication-conflict, publication-io-failed는 발행 정책·크기·잠금·기존 결과·파일 접근 오류다. 원문·절대 경로·원시 OS 오류는 오류 메시지에 싣지 않는다. CLI는 이 오류에 종료 코드 1을 반환한다.
+
+디렉터리 공개의 원자성은 상태 DB와의 트랜잭션이나 전원 장애 내구성을 뜻하지 않는다. 강제 종료하면 임시 폴더·잠금이 남을 수 있으며 운영자가 실행 종료를 확인하고 정리해야 한다. 자동 잠금 회수, 운영 프로세스 강제 종료·재시작, 악의적인 동시 파일 교체에 대한 OS 격리, 실제 모델 품질은 이 구현으로 증명하지 않는다.
+
+[모델 없는 발행 예제](../examples/publication/README.md)와 [검증 기록](publication-validation.md)을 참고한다.

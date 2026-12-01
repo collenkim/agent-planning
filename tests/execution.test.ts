@@ -11,10 +11,12 @@ import { ContractError } from '@code-agent/worker-contracts';
 import { RuntimeError, type HostConfig } from '@code-agent/worker-runtime';
 import { requestHash } from '../src/contracts.js';
 import { execute } from '../src/execution.js';
+import { PlanningError } from '../src/planning-schema.js';
+import { readyDraft } from './planning-fixture.js';
 
 const fake = new URL('../../../code-agent/packages/worker-runtime/tests/fixtures/host.mjs', import.meta.url).href;
 const code = (expected: string) => (error: unknown) =>
-  (error instanceof RuntimeError || error instanceof ArtifactError || error instanceof ContractError) && error.code === expected;
+  (error instanceof RuntimeError || error instanceof ArtifactError || error instanceof ContractError || error instanceof PlanningError) && error.code === expected;
 function fixture(t: TestContext, output: unknown, kind: HostConfig['kind'] = 'codex', bytes = Buffer.from('검증된 문서\r\n한글\n')) {
   const root = fs.mkdtempSync(join(tmpdir(), 'worker-execution-test-'));
   t.after(() => {
@@ -43,9 +45,7 @@ function fixture(t: TestContext, output: unknown, kind: HostConfig['kind'] = 'co
   return { request, policy, config, root, audit };
 }
 
-const ready = { status: 'ready', questions: [], documents: [
-  { id: 'plan', kind: 'plan', content: '# 작업 계획\n' }, { id: 'tests', kind: 'test-spec', content: '# 검증 계획\n' },
-] };
+const ready = readyDraft();
 for (const kind of ['codex', 'claude'] as const) {
   test(kind + ': verified bytes produce an inline draft without publication', async t => {
     const f = fixture(t, ready, kind);
@@ -62,19 +62,19 @@ for (const kind of ['codex', 'claude'] as const) {
 }
 test('context and decision requests preserve questions', async t => {
   for (const status of ['needs-context', 'needs-decision']) {
-    const draft = { status, documents: [], questions: [{ id: 'Q-1', question: '정책은?', reason: '누락' }] };
+    const draft = { ...ready, status, questions: [{ id: 'Q-1', question: '정책은?', reason: '누락' }] };
     const f = fixture(t, draft);
     assert.deepEqual((await execute(f.request, f.policy, f.config)).draft, draft);
   }
 });
 test('malformed, incomplete and forged drafts are rejected', async t => {
   for (const draft of [
-    { ...ready, documents: [] }, { ...ready, documents: [ready.documents[0]] },
-    { ...ready, documents: [ready.documents[0], ready.documents[0], ready.documents[1]] },
-    { ...ready, binding: {} }, { status: 'needs-context', documents: [], questions: [] },
+    { ...ready, requirements: 'invalid' }, { ...ready, plan: { files: [] } },
+    { ...ready, phase: 'unknown' },
+    { ...ready, binding: {} }, { ...ready, status: 'needs-context', questions: [] },
   ]) {
     const f = fixture(t, draft);
-    await assert.rejects(execute(f.request, f.policy, f.config), code('host-result-invalid'));
+    await assert.rejects(execute(f.request, f.policy, f.config), code('planning-draft-invalid'));
   }
 });
 
@@ -114,7 +114,9 @@ test('CLI executes with one JSON result and retains caller files', t => {
   assert.equal(result.stderr, '');
   const data = JSON.parse(result.stdout);
   assert.equal(data.status, 'executed');
-  assert.equal(data.validation, 'host-and-draft');
+  assert.equal(data.validation, 'planning-traceability');
+  assert.equal(data.schemaVersion, 2);
+  assert.equal(data.modelCalled, true);
   assert.deepEqual(paths.map(path => fs.readFileSync(path, 'utf8')), before);
   fs.writeFileSync(join(f.root, f.request.artifacts[0].path), 'private-content');
   const failed = run(['execute', ...paths]);
@@ -125,8 +127,8 @@ test('CLI executes with one JSON result and retains caller files', t => {
 });
 
 test('requirements and design execute with phase-specific documents', async t => {
-  for (const phase of ['requirements', 'design']) {
-    const draft = { status: 'ready', questions: [], documents: [{ id: phase, kind: phase, content: '합성 문서' }] };
+  for (const phase of ['requirements', 'design'] as const) {
+    const draft = readyDraft(phase);
     const f = fixture(t, draft);
     f.request.phase = phase;
     f.request.binding.subject.phase = phase;
@@ -135,7 +137,19 @@ test('requirements and design execute with phase-specific documents', async t =>
   }
 });
 
-test('whitespace-only documents cannot become ready drafts', async t => {
-  const f = fixture(t, { ...ready, documents: ready.documents.map(document => ({ ...document, content: '  ' })) });
-  await assert.rejects(execute(f.request, f.policy, f.config), code('host-result-invalid'));
+test('whitespace-only requirement text cannot become ready drafts', async t => {
+  const f = fixture(t, { ...ready, requirements: ready.requirements.map(item => ({ ...item, description: '  ' })) });
+  await assert.rejects(execute(f.request, f.policy, f.config), code('planning-draft-invalid'));
+});
+
+test('missing phase inputs returns questions without invoking the host', async t => {
+  const f = fixture(t, ready);
+  f.request.artifacts = [];
+  f.policy.requestHash = requestHash(f.request);
+  const result = await execute(f.request, f.policy, f.config);
+  assert.equal(result.modelCalled, false);
+  assert.equal(result.origin, 'input-check');
+  assert.equal(result.draft.status, 'needs-context');
+  assert.equal(result.draft.questions.length, 2);
+  assert.equal(fs.existsSync(f.audit), false);
 });

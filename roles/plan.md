@@ -9,6 +9,6 @@
 - 실행하지 않은 검증을 통과로 기록하지 않는다.
 - 모호한 업무 정의는 질문으로 반환한다.
 
-ready 결과에는 plan과 test-spec 산출물이 필요하다. 기존 code-agent 계획으로 전달하려면 별도의 변환과 기존 게이트 검증이 필요하다.
+ready 초안에는 plan과 testCases가 필요하다. publish가 plan.json과 07-test-spec.md로 변환한다. 기존 code-agent에 반영하려면 호출자의 연결과 기존 게이트 검증이 필요하다.
 
-execute에서는 제공된 JSON Schema에 맞는 status·questions·documents 초안만 반환한다. 배정 식별자·해시·파일 경로·수신 영수증을 만들지 않는다. 호출자가 문서 발행 후 v2 결과로 연결하며 작업·승인 상태를 관리한다.
+execute에서는 [구조화 계획 규칙](planning-policy.md)에 맞는 초안을 반환한다. 선행 구조화 요구·설계·가정을 보존한다. 배정 식별자·해시·발행 위치·수신 영수증을 만들지 않는다. 호출자가 publish로 문서를 발행하고 작업·승인 상태를 관리한다.

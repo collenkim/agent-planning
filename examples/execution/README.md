@@ -8,6 +8,6 @@ $env:CODE_AGENT_LIVE_EVAL = '1'
 node examples/execution/run.mjs host.json
 ```
 
-preflight는 버전만 확인하고 모델을 호출하지 않는다. run.mjs는 실제 모델을 호출하므로 수동 opt-in이 필요하다. 환경 변수가 없으면 NOT_RUN을 반환한다. 저장소의 examples/artifacts/input.md 한 파일만 허용하고 해당 예제 요청으로 실행한다. 사용자 작업이나 승인 상태를 저장하지 않는다. JSON 출력의 초안·판정과 실행 기록을 별도로 검토한다.
+preflight는 버전만 확인하고 모델을 호출하지 않는다. run.mjs는 실제 모델을 호출하므로 수동 opt-in이 필요하다. 환경 변수가 없으면 NOT_RUN을 반환한다. 저장소의 examples/artifacts/input.md 한 파일만 허용하며 예제 요청의 phase를 requirements로 바꿔 요구 분석을 실행한다. 설계·계획에는 선행 requirements/design 입력이 별도로 필요하다. 사용자 작업이나 승인 상태를 저장하지 않는다. JSON 출력의 초안·판정과 실행 기록을 별도로 검토한다.
 
-계획 출력의 publication: pending과 리뷰 출력의 acceptance: pending은 파일 발행·수신·승인이 남았다는 뜻이다. 자동 시험은 이 스크립트 대신 모의 호스트를 사용한다.
+계획 출력의 publication: pending은 문서 발행이 남았다는 뜻이다. 이후 publish가 성공해도 수신·승인은 별도다. [발행 예제](../publication/README.md)를 참고한다. 자동 시험은 이 스크립트 대신 모의 호스트를 사용한다.
