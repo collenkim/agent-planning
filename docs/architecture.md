@@ -8,7 +8,7 @@
 | agent-review | 계획과 구현의 독립 검토·추가 근거 요청 |
 | agent-knowledge | 출처·버전·상태가 있는 문서 검색 |
 
-code-agent는 명시적으로 선택한 `planning worker <ID>`에서 이 프로젝트를 호출한다. master-agent 직접 호출과 외부 계획 critic 자동 연결은 후속 작업이다.
+code-agent는 명시적으로 선택한 `planning worker <ID>`에서 이 프로젝트를 호출한다. critic 작업은 같은 명령에서 agent-review로 배정한다. master-agent 직접 호출은 후속 작업이다.
 
 ## 내부 역할
 
@@ -33,13 +33,12 @@ agent-knowledge 검색 결과는 근거로 취급한다. 실행 증거나 완료
 역할 지침, v1/v2 계약, 공통 binding 변환, 배정·중복·취소·경합 검사와 실제 참조 파일 검증을 제공한다. code-agent/packages/worker-contracts의 공통 파일 검증기를 사용하며 수신 상태·접근 정책·고정 스냅샷은 호출자가 소유한다. 독립 worker-runtime이 Codex·Claude 호출과 관찰 기록을 제공한다. execute는 검증한 UTF-8 바이트를 전달하고 구조화 초안의 원문·근거·연결을 검사한다. publish는 별도 쓰기 정책과 현재 배정을 대조하여 새 묶음을 발행하고 v2 결과로 변환한다. [발행 계약](publication.md)을 따른다.
 
 1. 사람이 선택한 실제 모델로 실행 호환성·품질을 검증한다.
-2. 계획 critic을 기존 런타임에 연결한다.
-3. 선택 워커의 기본 담당 전환 여부를 결정하고 전체 승인 흐름을 실제 호스트로 검증한다.
-4. 역할별 지식 검색·도구 정책·master 관측을 연결한다.
-5. 기존 역할과 비교하여 요구 누락·재작업·실행 시간·모델 비용을 측정한다.
+2. 선택 워커의 기본 담당 전환 여부를 결정하고 전체 승인 흐름을 실제 호스트로 검증한다.
+3. 역할별 지식 검색·도구 정책·master 관측을 연결한다.
+4. 기존 역할과 비교하여 요구 누락·재작업·실행 시간·모델 비용을 측정한다.
 
-배정 식별자·해시 매핑은 [공통 인계 계약](../../code-agent/doc/worker-handoff.md)에 정의했다. 문서·plan.json 변환·독립 묶음 발행·실행과 발행 전체를 대조하는 수신 제안은 구현됐다. 별도 배정·읽기 정책으로 발행 문서를 agent-review의 계획 검토 계약에 넘기는 합성 검사도 제공한다. 자동 critic 배정이나 검토 품질의 증명은 아니다.
+배정 식별자·해시 매핑은 [공통 인계 계약](../../code-agent/doc/worker-handoff.md)에 정의했다. 문서·plan.json 변환·독립 묶음 발행·실행과 발행 전체를 대조하는 수신 제안은 구현됐다. 별도 배정·읽기 정책으로 발행 문서를 agent-review의 계획 검토 계약에 넘기는 합성 검사도 제공한다. code-agent의 critic 선택 명령은 현재 문서로 독립 검토를 실행하고 지적·질문을 수신한다. 실제 검토 품질의 증명은 아니다.
 
 상세 요구·설계·기능·재현 필드를 문서로 렌더하고, 현재 역할의 문서만 workDocuments로 제공한다. code-agent의 읽기 전용 변환 함수가 기존 지시서 ID를 연결하고 기존 완료 hook의 문서 게이트로 검사한다. 02 영향 분석과 선행 문서는 덮어쓰지 않는다.
 
-code-agent의 선택 어댑터는 고정 입력·워커 배정·실행·발행 검증·잠금 수신·질문·다중 문서 반영과 복구를 담당한다. [운영 계약](../../code-agent/doc/planning-worker.md)과 [이번 검증](../../code-agent/doc/reviews/2026-12-01-planning-worker-validation.md)을 따른다. 외부 critic 배정·지적 반영은 후속 작업이다. 문서 검사 통과만으로 승인·단계 이동하지 않는다. 실행 봉투와 기존 내부 상태 JSON을 직접 교환하지 않는다.
+code-agent의 선택 어댑터는 고정 입력·워커 배정·실행·발행 검증·잠금 수신·질문·다중 문서 반영과 복구를 담당한다. [운영 계약](../../code-agent/doc/planning-worker.md), [작성 워커 검증](../../code-agent/doc/reviews/2026-12-01-planning-worker-validation.md), [독립 critic 검증](../../code-agent/doc/reviews/2026-12-02-planning-critic-validation.md)을 따른다. 문서 검사 통과나 critic의 no-findings만으로 승인·단계 이동하지 않는다. 실행 봉투와 기존 내부 상태 JSON을 직접 교환하지 않는다.
