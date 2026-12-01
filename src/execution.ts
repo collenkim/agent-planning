@@ -5,7 +5,7 @@ import { BindingSchema, ContractError, contentHash, DigestSchema, IdentifierSche
 import { FileArtifactSchema } from '@code-agent/worker-contracts/artifacts';
 import { captureContext, executeJson, hostConfig, RuntimeError, type HostResult } from '@code-agent/worker-runtime';
 import { validateRequest, requestHash } from './contracts.js';
-import { PlanningDraftSchema, PlanningError } from './planning-schema.js';
+import { PlanningDraftSchema, PlanningDocumentationSchema, PlanningError } from './planning-schema.js';
 import { evaluateDraft, missingInputs, readinessDraft } from './planning-policy.js';
 
 export { PlanningDraftSchema, type PlanningDraft } from './planning-schema.js';
@@ -36,7 +36,8 @@ export function planningJob(request: ReturnType<typeof currentRequest>, document
   const role = readFileSync(new URL('../../roles/' + request.phase + '.md', import.meta.url), 'utf8');
   const policy = readFileSync(new URL('../../roles/planning-policy.md', import.meta.url), 'utf8');
   return { instructions: role + '\n\n' + policy, input: { request, documents },
-    outputSchema: z.toJSONSchema(PlanningDraftSchema, { target: 'draft-7' }) };
+    // 저장된 v2는 생략을 허용하지만 새 호스트 출력은 모든 속성을 명시한다. 상세 문서가 없으면 null이다.
+    outputSchema: z.toJSONSchema(PlanningDraftSchema.extend({ documentation: PlanningDocumentationSchema.nullable() }), { target: 'draft-7' }) };
 }
 export function verifyDraft(input: unknown, value: unknown, policy: unknown) {
   const request = currentRequest(input);

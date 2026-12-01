@@ -7,7 +7,7 @@ import { ArtifactError, ArtifactPolicySchema, safeArtifactPath, verifyArtifactSe
 import { RuntimeError } from '@code-agent/worker-runtime';
 import { prepareAcceptance, requestHash, validateResult } from './contracts.js';
 import { currentRequest, PlanningExecutionSchema, verifyExecution } from './execution.js';
-import { renderDocuments } from './render.js';
+import { renderDocuments, renderWorkDocuments } from './render.js';
 import { PlanningError } from './planning-schema.js';
 
 export const PublicationPolicySchema = z.strictObject({
@@ -176,5 +176,5 @@ export function preparePublicationAcceptance(input: unknown, output: unknown, cu
   const proposal = prepareAcceptance(layout.request, layout.result, current);
   const verified = inspectPublication(layout, inputPolicy);
   assertCurrentDelivery(current, proposal.expectedRevision, proposal.expectedStateHash);
-  return { ...proposal, ...verified };
+  return { ...proposal, ...verified, workDocuments: renderWorkDocuments(layout.request, layout.envelope.draft) };
 }

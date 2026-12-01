@@ -18,7 +18,9 @@ try {
     questions: [], assumptions: [], requirements: [{ id: 'R1', title: '주문 취소', sourceQuotes: [request.sourceRequest],
       description: '본인 소유의 취소 가능한 주문을 취소한다.',
       acceptance: [{ id: 'AC-R1-1', given: '본인 소유의 취소 가능한 주문', when: '취소 요청', then: '취소 상태 반환' }] }],
-    decisions: [], plan: null, testCases: [] };
+    decisions: [], plan: null, testCases: [], documentation: { schemaVersion: 1,
+      requirements: [{ requirement: 'R1', data: '주문 소유자와 상태', interfaces: '주문 취소 요청', existingCode: '기존 주문 취소 처리의 변경 범위를 설계에서 확인한다.' }],
+      design: null, reproduction: null } };
   const context = captureContext(requestHash(request), [], policy, 65536);
   const envelope = { schema: 'agent-planning.execution', schemaVersion: 2,
     requestId: request.requestId, projectId: request.projectId, resultId: 'synthetic-demo-run',
@@ -44,7 +46,8 @@ try {
   if (!duplicateRejected) throw new Error('중복 수신 차단 실패');
   process.stdout.write(JSON.stringify({ status: 'PASS', synthetic: true, actualModelCalled: false,
     artifactKinds: result.result.artifacts.map(artifact => artifact.kind), acceptance: result.acceptance,
-    callerState: current.status, repeatIdentical: true, proposedState: proposal.nextState.status, duplicateRejected }) + '\n');
+    callerState: current.status, repeatIdentical: true, proposedState: proposal.nextState.status, duplicateRejected,
+    preparedDocumentFiles: proposal.workDocuments.documents.map(document => document.file) }) + '\n');
 } finally {
   const delta = relative(tmpdir(), root);
   if (!delta || isAbsolute(delta) || delta === '..' || delta.startsWith('..' + sep) || !delta.startsWith('planning-publication-example-')) throw new Error('임시 경로 오류');

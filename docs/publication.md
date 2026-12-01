@@ -2,6 +2,8 @@
 
 execute는 구조화 초안을 반환한다. publish는 호출자가 허용한 새 폴더에 문서 묶음을 발행하고 agent-planning.result v2로 변환한다. 기존 code-agent 작업 문서·승인·단계 상태에 반영하는 연결은 별도다.
 
+기존 문서 게이트용 세부 정보는 선택 필드 documentation으로 표현한다. 검증한 수신 제안은 해당 단계의 workDocuments도 반환하며, code-agent의 읽기 전용 변환 함수가 이를 기존 완료 hook 게이트로 검사한다. 자동 배정·문서 저장·승인 처리는 아직 연결하지 않았다.
+
 ## 초안과 검사
 
 agent-planning.draft v2는 phase, status, questions, assumptions, requirements, decisions, plan, testCases를 갖는다. 기존 요청·결과 v1/v2 계약은 유지한다. 이전 실행 봉투 v1의 자유 문서 초안은 새 발행 입력으로 받지 않는다.
@@ -12,6 +14,16 @@ agent-planning.draft v2는 phase, status, questions, assumptions, requirements, 
 - TC는 수준, 정상/실패/경계/회귀 분류, AC·작업 연결, 선행 조건·행동·기대 결과·명령을 갖는다. 명령은 실행하지 않는다. 작성한 TC의 업무적 충분성은 별도 리뷰 대상이다.
 - 선행 자료에 발행된 구조화 초안이 있으면 다음 단계에서 그 R/AC·내용과 설계를 바꾸거나 가정을 누락할 수 없다. 기존 Markdown 입력은 파일·인용을 검사하지만 구조화 초안과 같은 필드 비교는 하지 않는다.
 - 설계에는 requirements, 계획에는 requirements와 design 입력이 필요하다. 빠지면 모델 호출 없이 needs-context와 질문을 반환한다. needs-context/needs-decision은 수신하거나 발행해도 승인·완료가 아니다.
+
+### 상세 문서 필드
+
+documentation.schemaVersion은 1이다. 문서가 없을 때 null이며 저장된 이전 초안 v2의 생략도 읽을 수 있다. 새 호스트 출력 JSON Schema는 모든 속성을 필수로 선언한다. 세부 설계가 없는 이전 형식은 독립 발행이 가능하지만 기존 설계 문서 게이트에서는 거부될 수 있다.
+
+- requirements: R별 requirement·data·interfaces·existingCode. 준비 완료일 때 모든 R을 정확히 한 번 포함한다.
+- design: 요구 단계는 null. 설계·계획 단계에는 components·flow·api·data의 text와 정확한 입력 evidence, R별 functions(input·processing·output), rules·exceptions가 필요하다. rules/items는 BR-숫자 ID·requirements·condition·outcome·evidence이며 exceptions/items도 같은 필드다. 항목이 없으면 items를 비우고 none에 이유·evidence를 넣는다. 항목과 none을 동시에 제공하지 않는다. 비대상 API·데이터도 이유와 입력 근거가 필요하다.
+- reproduction: 재현이 필요한 계획에서 mode(local/log)·testCases를 제공한다. local의 reason은 null, log는 사유가 필요하다. TC 참조를 검사하며 실제 오류 로그의 존재와 테스트 우선 순서는 code-agent의 기존 게이트가 추가 검사한다.
+
+선행 구조화 초안의 상세 요구·설계는 다음 단계에서 생략하거나 바꿀 수 없다. 렌더러는 없는 섹션 내용을 임의로 채우지 않는다. 업무 의미와 검증 충분성은 독립 검토 대상이다. 입력 인용은 실제 바이트로 검사하며 로컬 문서에는 입력 경로:줄로 표시한다. 다른 프로젝트의 자료는 식별자·프로젝트·줄로 구분하며 현재 로컬 게이트의 근거 경로로 자동 변환하지 않는다.
 
 ## 명령
 
@@ -76,6 +88,14 @@ publish는 전달받은 현재 배정과 대조한 뒤 배정별 실행 해시�
 호출자는 배정 잠금 안에서 최신 상태를 제공하고 기존 문서·승인 게이트를 검사한 뒤, 저장 직전 assertCurrentDelivery로 다시 대조하여 영수증·업무 결과를 원자 저장한다. 검사부터 소비까지 입력·발행 묶음은 호출자가 고정해야 한다. 워커는 delivery 상태·업무 문서·질문 파일을 저장하지 않는다. 기존 prepare-verified-acceptance는 별도의 출력 읽기 정책으로 참조 파일만 검증하는 API로 유지한다.
 
 취소·교체된 배정, 이미 수신한 결과는 발행 전에 거부한다. 기존 prepare-acceptance는 결과 계약 검사이며 실행 봉투의 출처 검증을 대신하지 않는다.
+
+### 기존 작업 문서로 변환
+
+prepare-publication-acceptance의 workDocuments는 schema: agent-planning.work-documents, schemaVersion: 1, phase, status, documents(file·content)다. ready에만 해당 역할 출력이 담긴다: requirements는 01, design은 03·04, plan은 plan.json·07이다. 대기 결과의 documents는 빈 배열이다. 02 영향 분석은 기존 담당의 산출물을 사용한다.
+
+code-agent의 preparePlanningWorkerDocuments(work, role, workDocuments)는 현재 단계·출력 집합을 확인하고 지시서에서 기존 REQ/DONE/CON ID를 연결한 뒤 stagedDocumentProblems를 호출한다. 형식·원문·근거·AC/TC·scope·preserve·재현 게이트를 약화하지 않는다. 실패하면 blocked와 문제를 반환하고 반영할 문서는 비운다. 성공은 그 역할 문서 검사만 통과했다는 뜻이다.
+
+변환 전 문서 세트·변환 후 문서·지시서 해시는 각각 sourceDocumentsHash·preparedDocumentsHash·sourceSpecHash로 구분한다. 출처 ID 추가로 바뀐 문서를 원래 발행 해시와 같은 것으로 저장하지 않는다. 이 함수는 실행 출처나 현재 배정 인증을 대신하지 않는다. 호출자는 직접 실행한 워커의 수신 검증, 현재 배정/CAS·잠금 저장과 기존 승인 절차를 연결해야 한다. 입력·상태·파일은 수정하지 않는다.
 
 ## 오류와 한계
 

@@ -122,4 +122,5 @@ test('저장소 예제는 실제 모델 없이 발행과 재시도를 재현한�
   assert.equal(output.actualModelCalled, false); assert.equal(output.repeatIdentical, true);
   assert.equal(output.callerState, 'pending');
   assert.equal(output.proposedState, 'accepted'); assert.equal(output.duplicateRejected, true);
+  assert.deepEqual(output.preparedDocumentFiles, ['01-requirements.md']);
 });

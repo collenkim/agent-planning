@@ -34,6 +34,12 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
   const reference = (values: string[], allowed: string[]) => {
     if (!unique(values) || values.some(value => !allowed.includes(value))) fail('planning-reference-invalid');
   };
+  const citation = (entry: { artifactId: string; startLine: number; endLine: number; quote: string }) => {
+    const document = documents.find(item => item.id === entry.artifactId);
+    if (!document || entry.startLine > entry.endLine) fail('planning-evidence-mismatch');
+    const source = lines(document.text);
+    if (entry.endLine > source.length || source.slice(entry.startLine - 1, entry.endLine).join('\n') !== entry.quote) fail('planning-evidence-mismatch');
+  };
   // 앞 단계가 발행한 구조화 초안이 있으면 확정된 R/AC와 설계를 다시 만들지 못하게 한다.
   for (const document of documents.filter(item => item.kind === 'requirements' || item.kind === 'design')) {
     let value: unknown;
@@ -46,6 +52,11 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
     if (request.phase === 'plan' && document.kind === 'design' && (draft.status === 'ready' || draft.decisions.length) &&
         JSON.stringify(previous.data.decisions) !== JSON.stringify(draft.decisions)) fail('planning-reference-invalid');
     if (draft.status === 'ready' && previous.data.assumptions.some(item => !draft.assumptions.includes(item))) fail('planning-coverage-missing');
+    if (request.phase !== 'requirements' && draft.status === 'ready' && previous.data.documentation) {
+      if (JSON.stringify(previous.data.documentation.requirements) !== JSON.stringify(draft.documentation?.requirements) ||
+          (request.phase === 'plan' && document.kind === 'design' &&
+           JSON.stringify(previous.data.documentation.design) !== JSON.stringify(draft.documentation?.design))) fail('planning-reference-invalid');
+    }
   }
   const covered = new Uint8Array(request.sourceRequest.length);
   for (const item of draft.requirements) {
@@ -59,13 +70,34 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
   }
   for (const decision of draft.decisions) {
     reference(decision.requirements, requirements);
-    for (const citation of decision.evidence) {
-      const document = documents.find(item => item.id === citation.artifactId);
-      if (!document || citation.startLine > citation.endLine) fail('planning-evidence-mismatch');
-      const source = lines(document.text);
-      if (citation.endLine > source.length || source.slice(citation.startLine - 1, citation.endLine).join('\n') !== citation.quote) {
-        fail('planning-evidence-mismatch');
+    decision.evidence.forEach(citation);
+  }
+  const documentation = draft.documentation;
+  if (documentation) {
+    reference(documentation.requirements.map(item => item.requirement), requirements);
+    if (draft.status === 'ready' && !sameSet(documentation.requirements.map(item => item.requirement), requirements)) fail('planning-coverage-missing');
+    const design = documentation.design;
+    if (request.phase === 'requirements' ? design !== null : draft.status === 'ready' && design === null) fail('planning-draft-invalid');
+    if (design) {
+      reference(design.functions.map(item => item.requirement), requirements);
+      if (draft.status === 'ready' && !sameSet(design.functions.map(item => item.requirement), requirements)) fail('planning-coverage-missing');
+      for (const entry of [...design.components, ...design.flow, ...design.api, ...design.data]) {
+        entry.evidence.forEach(citation);
+        if (/^해당\s*없음/.test(entry.text) && !/^해당\s*없음\s*[—–-]\s*\S/.test(entry.text)) fail('planning-coverage-missing');
       }
+      for (const [kind, group] of [['rules', design.rules], ['exceptions', design.exceptions]] as const) {
+        if ((group.items.length === 0) !== (group.none !== null) || !unique(group.items.map(item => item.id))) fail('planning-reference-invalid');
+        group.none?.evidence.forEach(citation);
+        for (const item of group.items) {
+          if (kind === 'rules' && !/^BR-[1-9]\d*$/.test(item.id)) fail('planning-reference-invalid');
+          reference(item.requirements, requirements); item.evidence.forEach(citation);
+        }
+      }
+    }
+    if (documentation.reproduction) {
+      const repro = documentation.reproduction;
+      if (request.phase !== 'plan' || (repro.mode === 'log') !== (repro.reason !== null)) fail('planning-draft-invalid');
+      reference(repro.testCases, draft.testCases.map(item => item.id));
     }
   }
   if (request.phase === 'requirements' && (draft.decisions.length || draft.plan || draft.testCases.length) ||

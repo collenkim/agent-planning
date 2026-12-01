@@ -12,3 +12,11 @@
 - 모든 AC와 작업은 TC에 연결한다. TC에는 Unit/Integration/E2E 수준, 정상·실패·경계·회귀 분류, 선행 조건·행동·기대 결과·실행 명령을 적는다. 명령은 계획이며 실행 증거가 아니다.
 - 부족한 사실은 needs-context, 사람이 정해야 하는 정책은 needs-decision으로 돌려준다. 결정을 가정으로 숨기거나 실행하지 않은 검증을 PASS로 쓰지 않는다.
 - 문서 렌더링·파일 이름·해시·배정·발행·수신·승인은 호출자와 코드의 책임이다. 모델은 해당 상태나 documents 본문을 만들지 않는다.
+
+기존 code-agent 문서 게이트에 넘길 자료를 요청받으면 documentation(schemaVersion: 1)을 작성한다. 새 모델 출력은 이 필드를 항상 포함하며 세부 문서를 제공하지 않을 때는 null이다. 저장된 이전 v2 초안의 생략은 읽기 계약상 유지하지만, 세부 설계가 없는 문서로 기존 게이트를 통과할 수 없다.
+
+- documentation.requirements는 R마다 데이터·접점·기존 코드 영향을 쓴다. 출처 REQ/DONE/CON 번호는 만들지 않는다. 호출자가 확정 지시서에서 연결한다.
+- design은 요구 단계에서 null이다. 설계·계획 단계에는 components·flow·api·data의 구체적인 text와 입력 인용 evidence, R별 functions(input·processing·output), rules·exceptions를 담는다. rules.items는 BR-숫자 ID·requirements·condition·outcome·evidence를 갖고, exceptions.items도 같은 필드를 쓴다. 항목이 없으면 items는 비우고 none에 이유와 근거를 쓴다. 항목과 none을 함께 쓰지 않는다.
+- 비대상 API·데이터는 `해당 없음 — 이유`와 실제 입력 근거를 쓴다. 자료가 부족하면 필요 항목을 임의로 채우지 말고 질문으로 돌려준다. 사실의 충분성과 업무 타당성은 별도 검토 대상이다.
+- 계획의 reproduction은 fix 재현 계약이 필요할 때만 작성한다. mode는 local 또는 log, testCases는 존재하는 TC ID다. local의 reason은 null이며 log는 사유와 지시서의 실제 오류 로그가 필요하다. 재현 결과는 아직 NOT_RUN이다.
+- 선행 구조화 초안에 documentation이 있으면 확정된 상세 요구와 설계를 그대로 보존한다. 영향 분석 문서나 앞 단계 문서를 새로 만들거나 덮어쓰지 않는다.

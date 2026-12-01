@@ -13,6 +13,23 @@ export const PlanningCitationSchema = z.strictObject({
   artifactId: id, startLine: z.number().int().min(1).max(1000000),
   endLine: z.number().int().min(1).max(1000000), quote: text,
 });
+const statement = z.strictObject({ text, evidence: refs(PlanningCitationSchema) });
+const groundedRule = z.strictObject({
+  id, requirements: refs(requirementId), condition: text, outcome: text, evidence: refs(PlanningCitationSchema),
+});
+const ruleSet = z.strictObject({ items: z.array(groundedRule).max(256), none: statement.nullable() });
+/** 상세 문서를 만들 수 있는 근거가 있을 때만 채운다. 없는 항목을 렌더러가 추측하지 않는다. */
+export const PlanningDocumentationSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  requirements: refs(z.strictObject({ requirement: requirementId, data: text, interfaces: text, existingCode: text })),
+  design: z.strictObject({
+    components: refs(statement), flow: refs(statement), api: refs(statement), data: refs(statement),
+    functions: refs(z.strictObject({ requirement: requirementId, input: text, processing: text, output: text })),
+    rules: ruleSet, exceptions: ruleSet,
+  }).nullable(),
+  reproduction: z.strictObject({ mode: z.enum(['local', 'log']), reason: text.nullable(),
+    testCases: refs(z.string().regex(/^TC-[1-9]\d*$/)) }).nullable(),
+});
 export const PlanningDraftSchema = z.strictObject({
   schema: z.literal('agent-planning.draft'), schemaVersion: z.literal(2),
   phase: z.enum(['requirements', 'design', 'plan']),
@@ -51,6 +68,7 @@ export const PlanningDraftSchema = z.strictObject({
     acceptance: refs(acceptanceId), tasks: refs(taskId), preconditions: text,
     action: text, expected: text, command: text,
   })).max(256),
+  documentation: PlanningDocumentationSchema.nullable().optional(),
 });
 export type PlanningDraft = z.infer<typeof PlanningDraftSchema>;
 export class PlanningError extends Error {
@@ -77,4 +95,5 @@ export const planningCapabilities = {
   traceability: ['source-quotes', 'requirements', 'acceptance', 'tasks', 'files', 'test-cases'],
   publication: 'caller-authorized-immutable-bundle', stateWrites: false, liveQualityValidated: false,
   publicationAcceptance: 'execution-and-complete-bundle',
+  documentationVersions: [1], workDocumentProjectionVersion: 1,
 } as const;

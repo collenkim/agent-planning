@@ -13,7 +13,7 @@ import type { PublicationPolicy } from '../src/publication.js';
 
 export const source = '합성 예제: 사용자가 자신의 주문을 취소할 수 있게 한다.';
 export function readyDraft(phase: PlanningDraft['phase'] = 'plan'): PlanningDraft {
-  return { schema: 'agent-planning.draft', schemaVersion: 2, phase, status: 'ready', questions: [], assumptions: [],
+  return { schema: 'agent-planning.draft', schemaVersion: 2, phase, status: 'ready', questions: [], assumptions: [], documentation: null,
     requirements: [{ id: 'R1', title: '주문 취소', sourceQuotes: [source], description: '소유자가 취소 가능한 주문을 취소한다.',
       acceptance: [{ id: 'AC-R1-1', given: '본인 주문', when: '취소 요청', then: '취소 상태 반환' }] }],
     decisions: phase === 'requirements' ? [] : [{ id: 'D1', requirements: ['R1'], decision: '소유권과 취소 가능 여부를 확인한다.',

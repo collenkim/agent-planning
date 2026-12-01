@@ -92,3 +92,5 @@ OS 읽기 성공은 업무 권한 부여가 아니다. 호출자의 허용 목�
 실행 봉투 v2의 필드와 구조화 초안·발행 정책은 [산출물과 발행](publication.md)이 정본이다. execute는 파일을 쓰지 않고 publish가 별도 정책으로 문서와 정식 결과 v2를 발행한다. 이전 실행 봉투 v1은 새 발행에 쓰지 않는다. 요청·결과 v1/v2의 기존 검사와 해시는 유지한다.
 
 발행 수신에는 preparePublicationAcceptance를 사용한다. prepareVerifiedAcceptance의 참조 파일 검사에 더해 실행·원문·발행 메타데이터 전체와 현재 배정을 대조한다. CLI는 status: eligible, validation: planning-publication-delivery와 expectedRevision·expectedStateHash·nextState·publication·result·draft·envelopeHash·verification을 반환한다. 영수증은 기존 prepareAcceptance와 동일하게 파생 결과 전체의 contentHash를 사용한다. 현재 상태와 파일을 수정하지 않으며 코드 게이트·사용자 승인·원자적 저장은 호출자 책임이다.
+
+수신 제안의 workDocuments는 현재 역할의 문서만 담는 추가 필드다. 상세 documentation과 변환 규약은 [산출물과 발행](publication.md)을 따른다. v1/v2 요청·결과와 수신 영수증 형식은 유지한다. documentation은 초안 v2의 선택 필드이며, 실행 봉투는 배정 시 사용한 역할·스키마를 포함한 프롬프트 해시를 계속 대조한다.

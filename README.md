@@ -41,6 +41,7 @@ code-agent를 형제 폴더에 체크아웃하고 공통 계약 → 실행 패�
 - `src/execution.ts`: 검증된 입력·역할·구조화 결과와 실행 봉투 대조.
 - `src/planning-schema.ts`, `src/planning-policy.ts`: 단계별 형식·원문·근거·연결 검사.
 - `src/render.ts`, `src/publication.ts`: 문서 변환·명시적 정책에 따른 묶음 발행.
+- 상세 문서와 `workDocuments`: 현재 역할의 출력만 제공하며 code-agent의 기존 문서 게이트로 읽기 전용 변환·검사가 가능하다. 자동 배정·저장은 후속 작업이다.
 - `examples/request.json`: 합성 자료 기반 요청.
 - `tests/`: 계약·CLI 검사.
 
