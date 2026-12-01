@@ -2,10 +2,10 @@
 import { ArtifactError, verifyRequestArtifacts, verifyResultArtifacts, prepareVerifiedAcceptance } from './artifacts.js';
 import { RuntimeError, preflight } from '@code-agent/worker-runtime';
 import { execute, verifyDraft, verifyExecution } from './execution.js';
-import { publish } from './publication.js';
+import { publish, verifyPublication, preparePublicationAcceptance } from './publication.js';
 import { PlanningError } from './planning-schema.js';
 import { readFileSync } from 'node:fs';
-import { capabilities, ContractError, prepareAcceptance, validateRequest, validateResult } from './contracts.js';
+import { capabilities, ContractError, createDeliveryState, prepareAcceptance, validateRequest, validateResult } from './contracts.js';
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 const output = (value: unknown) => process.stdout.write(JSON.stringify(value) + '\n');
@@ -19,7 +19,18 @@ async function run(args: string[]): Promise<number> {
       'preflight <host.json>', 'execute <request.json> <policy.json> <host.json>',
       'verify-draft <request.json> <draft.json> <policy.json>',
       'verify-execution <request.json> <execution.json> <policy.json>',
+      'prepare-dispatch <request.json> <input-policy.json>',
+      'verify-publication <request.json> <execution.json> <input-policy.json> <publication-policy.json>',
+      'prepare-publication-acceptance <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json>',
       'publish <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json>'] });
+  } else if (command === 'prepare-dispatch' && paths.length === 2) {
+    const request = readJson(paths[0]);
+    output({ status: 'prepared', validation: 'delivery-and-artifact-content', delivery: createDeliveryState(request),
+      verification: verifyRequestArtifacts(request, readJson(paths[1])) });
+  } else if (command === 'verify-publication' && paths.length === 4) {
+    output({ status: 'verified', validation: 'planning-publication', ...verifyPublication(readJson(paths[0]), readJson(paths[1]), readJson(paths[2]), readJson(paths[3])) });
+  } else if (command === 'prepare-publication-acceptance' && paths.length === 5) {
+    output({ status: 'eligible', validation: 'planning-publication-delivery', ...preparePublicationAcceptance(readJson(paths[0]), readJson(paths[1]), readJson(paths[2]), readJson(paths[3]), readJson(paths[4])) });
   } else if (command === 'verify-draft' && paths.length === 3) {
     output({ status: 'verified', validation: 'planning-traceability', ...verifyDraft(readJson(paths[0]), readJson(paths[1]), readJson(paths[2])) });
   } else if (command === 'verify-execution' && paths.length === 3) {

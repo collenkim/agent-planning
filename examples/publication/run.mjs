@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, isAbsolute, sep } from 'node:path';
 import { contentHash } from '@code-agent/worker-contracts';
 import { captureContext } from '@code-agent/worker-runtime';
-import { createDeliveryState, requestHash, planningJob, publish } from '../../dist/src/index.js';
+import { createDeliveryState, requestHash, planningJob, publish, preparePublicationAcceptance, assertCurrentDelivery } from '../../dist/src/index.js';
 
 // 모델과 기존 프로젝트를 호출하지 않는 합성 봉투 예제다. 모델 실행 출처의 증명이 아니다.
 const root = fs.mkdtempSync(join(tmpdir(), 'planning-publication-example-'));
@@ -35,9 +35,16 @@ try {
   const result = publish(request, envelope, current, policy, publicationPolicy);
   const repeat = publish(request, envelope, current, policy, publicationPolicy);
   if (contentHash(result) !== contentHash(repeat) || current.status !== 'pending') throw new Error('예제 결과 불일치');
+  const proposal = preparePublicationAcceptance(request, envelope, current, policy, publicationPolicy);
+  assertCurrentDelivery(current, proposal.expectedRevision, proposal.expectedStateHash);
+  // 예제는 실제 업무 상태를 저장하지 않는다. 저장됐다고 가정한 별도 값으로 중복 수신을 확인한다.
+  let duplicateRejected = false;
+  try { preparePublicationAcceptance(request, envelope, proposal.nextState, policy, publicationPolicy); }
+  catch (error) { if (error.code !== 'duplicate-result') throw error; duplicateRejected = true; }
+  if (!duplicateRejected) throw new Error('중복 수신 차단 실패');
   process.stdout.write(JSON.stringify({ status: 'PASS', synthetic: true, actualModelCalled: false,
     artifactKinds: result.result.artifacts.map(artifact => artifact.kind), acceptance: result.acceptance,
-    callerState: current.status, repeatIdentical: true }) + '\n');
+    callerState: current.status, repeatIdentical: true, proposedState: proposal.nextState.status, duplicateRejected }) + '\n');
 } finally {
   const delta = relative(tmpdir(), root);
   if (!delta || isAbsolute(delta) || delta === '..' || delta.startsWith('..' + sep) || !delta.startsWith('planning-publication-example-')) throw new Error('임시 경로 오류');

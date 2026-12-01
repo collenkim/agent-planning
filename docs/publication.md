@@ -19,6 +19,9 @@ agent-planning.draft v2는 phase, status, questions, assumptions, requirements, 
 verify-draft <request.json> <draft.json> <input-policy.json>
 verify-execution <request.json> <execution.json> <input-policy.json>
 publish <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json>
+prepare-dispatch <request.json> <input-policy.json>
+verify-publication <request.json> <execution.json> <input-policy.json> <publication-policy.json>
+prepare-publication-acceptance <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json>
 ```
 
 실행 봉투 v2는 requestId·projectId·resultId·inputHash·binding·verification·origin·modelCalled·execution·draft·draftHash·publication: pending을 담는다. 모델 호출이면 resultId는 실행 runId다. 입력 부족이면 origin: input-check, execution: null이다.
@@ -64,7 +67,13 @@ publish는 전달받은 현재 배정과 대조한 뒤 배정별 실행 해시�
 
 같은 봉투·정책의 재발행은 기존 파일 목록·일반 파일 여부·하드 링크 여부·바이트 전체를 대조하고 같은 결과를 반환한다. 하나라도 다르면 publication-conflict다. 기존 잠금은 publication-busy이며 자동으로 빼앗지 않는다.
 
-결과는 publication·result·acceptance: pending·expectedRevision·expectedStateHash다. 파일 발행은 수신 완료가 아니다. 호출자는 자신의 배정 잠금 안에서 최신 상태를 제공하고, 발행 뒤 prepare-verified-acceptance와 저장 직전 CAS로 영수증·업무 결과를 원자 저장한다. 수신 정책에는 발행된 출력 경로와 revision을 별도로 허용해야 한다. 워커는 delivery 상태를 저장하지 않는다.
+결과는 publication·result·acceptance: pending·expectedRevision·expectedStateHash다. 파일 발행은 수신 완료가 아니다. prepare-dispatch는 입력 파일을 확인하고 최초 pending 상태를 반환한다. 기존 슬롯의 재시도·교체 때 revision을 0으로 되돌리는 용도로 사용하지 않는다.
+
+발행 뒤 prepare-publication-acceptance는 파일 접근 전에 현재 배정·취소·교체·중복을 확인한다. 원래 입력 정책으로 실행을 다시 검증하고, 신뢰하는 발행 정책과 실행 봉투에서 문서·원문·실행·결과·발행 메타데이터를 다시 계산한다. 실제 파일 목록과 전체 바이트 해시·일반 파일·링크·크기 한도를 검사한다. 디스크의 result.json이나 publication.json이 주장하는 경로·해시를 접근 권한으로 사용하지 않는다. 발행 정책은 해당 묶음의 재검증 읽기도 허용하는 호출자 입력이다. verify-publication은 같은 검사를 하되 배정 상태는 확인하지 않는다.
+
+수신 제안의 nextState.receipt.resultHash는 파생 결과 전체의 contentHash이며 기존 prepareAcceptance와 일치한다. 발행 위치·revision이 달라져 결과가 바뀌면 충돌이다. 수신한 동일 결과의 재발행도 duplicate-result다. needs-context/needs-decision을 수신해도 질문과 대기 상태를 그대로 유지한다.
+
+호출자는 배정 잠금 안에서 최신 상태를 제공하고 기존 문서·승인 게이트를 검사한 뒤, 저장 직전 assertCurrentDelivery로 다시 대조하여 영수증·업무 결과를 원자 저장한다. 검사부터 소비까지 입력·발행 묶음은 호출자가 고정해야 한다. 워커는 delivery 상태·업무 문서·질문 파일을 저장하지 않는다. 기존 prepare-verified-acceptance는 별도의 출력 읽기 정책으로 참조 파일만 검증하는 API로 유지한다.
 
 취소·교체된 배정, 이미 수신한 결과는 발행 전에 거부한다. 기존 prepare-acceptance는 결과 계약 검사이며 실행 봉투의 출처 검증을 대신하지 않는다.
 

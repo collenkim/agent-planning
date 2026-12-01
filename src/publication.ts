@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import { assertCurrentDelivery, ContractError, contentHash, DigestSchema, IdentifierSchema, prepareDelivery } from '@code-agent/worker-contracts';
-import { ArtifactError, ArtifactPolicySchema, safeArtifactPath } from '@code-agent/worker-contracts/artifacts';
+import { assertCurrentDelivery, ContractError, contentHash, DigestSchema, IdentifierSchema } from '@code-agent/worker-contracts';
+import { ArtifactError, ArtifactPolicySchema, safeArtifactPath, verifyArtifactSets } from '@code-agent/worker-contracts/artifacts';
 import { RuntimeError } from '@code-agent/worker-runtime';
-import { createDeliveryState, requestHash, validateResult } from './contracts.js';
-import { currentRequest, verifyExecution } from './execution.js';
+import { prepareAcceptance, requestHash, validateResult } from './contracts.js';
+import { currentRequest, PlanningExecutionSchema, verifyExecution } from './execution.js';
 import { renderDocuments } from './render.js';
 import { PlanningError } from './planning-schema.js';
 
@@ -42,19 +42,18 @@ function existingParents(root: string, target: string) {
 const encode = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 const sha = (content: string) => createHash('sha256').update(content).digest('hex');
 
-/** 호출자가 고정한 입력·최신 배정·별도 쓰기 정책으로 새 묶음만 발행한다. 상태 수락은 호출자의 책임이다. */
-export function publish(input: unknown, output: unknown, current: unknown, inputPolicy: unknown, policyValue: unknown) {
+// 디스크를 읽지 않고 예상 묶음을 계산한다. 현재 배정 검사를 파일 접근보다 먼저 수행할 수 있다.
+function publicationLayout(input: unknown, output: unknown, inputPolicy: unknown, policyValue: unknown) {
   const request = currentRequest(input);
   const parsed = PublicationPolicySchema.safeParse(policyValue);
   if (!parsed.success) return fail('publication-policy-invalid');
   const policy = parsed.data;
-  const envelope = verifyExecution(request, output, inputPolicy), envelopeHash = contentHash(envelope);
+  const parsedEnvelope = PlanningExecutionSchema.safeParse(output);
+  if (!parsedEnvelope.success) return fail('planning-execution-mismatch');
+  const envelope = parsedEnvelope.data, envelopeHash = contentHash(envelope);
   if (policy.requestHash !== requestHash(request) || policy.executionHash !== envelopeHash || policy.projectId !== request.projectId) fail('publication-policy-invalid');
   const inputRoot = ArtifactPolicySchema.parse(inputPolicy).projects.find(project => project.projectId === request.projectId)?.root;
   if (!inputRoot || relative(resolve(inputRoot), resolve(policy.root)) !== '') fail('publication-policy-invalid');
-  // 파일을 쓰기 전에 취소·교체·수신 완료 배정을 거부한다. 호출자가 보유한 현재 슬롯의 스냅샷이어야 한다.
-  const proposal = prepareDelivery(createDeliveryState(request).identity,
-    { resultId: envelope.resultId, resultHash: envelopeHash }, current);
   const bundle = 'planning-' + envelopeHash;
   const relativeBundle = policy.directory + '/' + bundle;
   const documents = renderDocuments(request, envelope.draft);
@@ -76,6 +75,14 @@ export function publish(input: unknown, output: unknown, current: unknown, input
   const sizes = [...files.values()].map(value => Buffer.byteLength(value));
   if (sizes.some(size => size > policy.limits.maxFileBytes) || sizes.reduce((a, b) => a + b, 0) > policy.limits.maxTotalBytes) fail('publication-limit');
   const root = resolve(policy.root), parent = resolve(root, policy.directory), final = join(parent, bundle);
+  return { request, envelope, policy, result, receipt, files, root, parent, final, bundle };
+}
+
+/** 호출자가 고정한 입력·최신 배정·별도 쓰기 정책으로 새 묶음만 발행한다. 상태 수락은 호출자의 책임이다. */
+export function publish(input: unknown, output: unknown, current: unknown, inputPolicy: unknown, policyValue: unknown) {
+  const { request, envelope, result, receipt, files, root, parent, final, bundle } = publicationLayout(input, output, inputPolicy, policyValue);
+  const proposal = prepareAcceptance(request, result, current);
+  verifyExecution(request, envelope, inputPolicy);
   let staging: string | undefined, lock: number | undefined;
   const lockPath = join(parent, '.' + bundle + '.lock');
   let recheck: (() => void) | undefined;
@@ -131,4 +138,43 @@ export function publish(input: unknown, output: unknown, current: unknown, input
       }
     } finally { if (lock !== undefined) fs.closeSync(lock); }
   }
+}
+
+/** 실행 봉투에서 다시 만든 문서·메타데이터와 실제 발행 묶음 전체를 읽기 전용으로 대조한다. */
+function inspectPublication(layout: ReturnType<typeof publicationLayout>, inputPolicy: unknown) {
+  const { request, envelope, policy, receipt, files, root, final } = layout;
+  verifyExecution(request, envelope, inputPolicy);
+  let recheck: () => void;
+  const checkNames = () => {
+    if (fs.readdirSync(final).sort().join('\n') !== [...files.keys()].sort().join('\n')) fail('publication-conflict');
+  };
+  try { recheck = existingParents(root, final); checkNames(); }
+  catch (error) { if (error instanceof PlanningError) throw error; return fail('publication-io-failed'); }
+  // 정책의 발행 위치만 읽는다. 결과 JSON이 주장하는 경로나 해시를 허용 목록으로 삼지 않는다.
+  const outputs = [...files].map(([file, content], index) => ({ id: 'publication-' + index,
+    projectId: request.projectId, kind: 'contract' as const, path: receipt.bundle + '/' + file,
+    revision: policy.revision, sha256: sha(content) }));
+  const verification = verifyArtifactSets({ requestHash: requestHash(request), inputs: [], outputs }, {
+    schema: 'agent-worker.artifact-policy', schemaVersion: 1, requestHash: requestHash(request), limits: policy.limits,
+    projects: [{ projectId: request.projectId, root, inputs: [],
+      outputs: outputs.map(file => ({ path: file.path, type: 'file', revision: file.revision })) }],
+  });
+  try { recheck(); checkNames(); }
+  catch (error) { if (error instanceof PlanningError) throw error; return fail('publication-io-failed'); }
+  verifyExecution(request, envelope, inputPolicy);
+  return { publication: receipt, result: layout.result, draft: envelope.draft,
+    envelopeHash: contentHash(envelope), verification };
+}
+
+export function verifyPublication(input: unknown, output: unknown, inputPolicy: unknown, policyValue: unknown) {
+  return inspectPublication(publicationLayout(input, output, inputPolicy, policyValue), inputPolicy);
+}
+
+/** 저장하지 않는다. 호출자는 기존 문서·승인 게이트를 적용하고 최신 상태 CAS와 원자적 저장을 수행한다. */
+export function preparePublicationAcceptance(input: unknown, output: unknown, current: unknown, inputPolicy: unknown, policyValue: unknown) {
+  const layout = publicationLayout(input, output, inputPolicy, policyValue);
+  const proposal = prepareAcceptance(layout.request, layout.result, current);
+  const verified = inspectPublication(layout, inputPolicy);
+  assertCurrentDelivery(current, proposal.expectedRevision, proposal.expectedStateHash);
+  return { ...proposal, ...verified };
 }

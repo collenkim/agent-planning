@@ -22,6 +22,9 @@ binding·원본 매핑·수신 규약은 [공통 인계 계약](../../code-agent
 | verify-draft <request.json> <draft.json> <policy.json> | 요구·설계·계획의 원문·근거·연결 검사 |
 | verify-execution <request.json> <execution.json> <policy.json> | 실행 봉투 v2·입력·프롬프트·출력 재대조 |
 | publish <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json> | 현재 배정을 대조하여 새 산출물 묶음 발행·결과 v2 반환 |
+| prepare-dispatch <request.json> <input-policy.json> | 입력 파일을 검사하고 최초 배정용 pending 상태 반환. 저장은 호출자가 수행 |
+| verify-publication <request.json> <execution.json> <input-policy.json> <publication-policy.json> | 실행 봉투에서 재생성한 예상 묶음과 발행 파일 전체를 읽기 전용으로 대조 |
+| prepare-publication-acceptance <request.json> <execution.json> <delivery-state.json> <input-policy.json> <publication-policy.json> | 현재 배정·실행 봉투·발행 전체를 함께 검사한 수신 제안 |
 | help | 명령 목록 |
 
 stdout은 JSON 하나다. 종료 코드는 성공 0, JSON·계약·호스트 실행 오류 1, 사용법 오류 2, 파일 접근 오류 3이다. validate는 status: valid, validation: contract-only를 반환한다. prepare-acceptance는 status: eligible, validation: delivery-contract-only와 expectedRevision·expectedStateHash·nextState를 반환한다. 입력 파일은 수정하지 않는다.
@@ -87,3 +90,5 @@ OS 읽기 성공은 업무 권한 부여가 아니다. 호출자의 허용 목�
 설정·제한·실행 증거·오류는 [공통 실행 계약](../../code-agent/doc/worker-execution.md)을 따른다. execute는 요청 v2만 받고 validation: planning-traceability를 반환한다. 모델을 호출하면 status: executed, 필수 선행 입력이 없으면 status: needs-context다. preflight는 버전 검사이며 인증·모델 성공을 보장하지 않는다.
 
 실행 봉투 v2의 필드와 구조화 초안·발행 정책은 [산출물과 발행](publication.md)이 정본이다. execute는 파일을 쓰지 않고 publish가 별도 정책으로 문서와 정식 결과 v2를 발행한다. 이전 실행 봉투 v1은 새 발행에 쓰지 않는다. 요청·결과 v1/v2의 기존 검사와 해시는 유지한다.
+
+발행 수신에는 preparePublicationAcceptance를 사용한다. prepareVerifiedAcceptance의 참조 파일 검사에 더해 실행·원문·발행 메타데이터 전체와 현재 배정을 대조한다. CLI는 status: eligible, validation: planning-publication-delivery와 expectedRevision·expectedStateHash·nextState·publication·result·draft·envelopeHash·verification을 반환한다. 영수증은 기존 prepareAcceptance와 동일하게 파생 결과 전체의 contentHash를 사용한다. 현재 상태와 파일을 수정하지 않으며 코드 게이트·사용자 승인·원자적 저장은 호출자 책임이다.

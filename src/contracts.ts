@@ -93,5 +93,5 @@ export const capabilities = {
   deliveryStateVersion: 1,
   artifactVerification: artifactCapabilities,
   planning: planningCapabilities,
-  commands: [...v1.capabilities.commands, 'prepare-acceptance', 'verify-request', 'verify-result', 'prepare-verified-acceptance', 'preflight', 'execute', 'verify-draft', 'verify-execution', 'publish'],
+  commands: [...v1.capabilities.commands, 'prepare-acceptance', 'verify-request', 'verify-result', 'prepare-verified-acceptance', 'preflight', 'execute', 'verify-draft', 'verify-execution', 'publish', 'prepare-dispatch', 'verify-publication', 'prepare-publication-acceptance'],
 } as const;

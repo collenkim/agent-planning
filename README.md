@@ -28,7 +28,7 @@ code-agent를 형제 폴더에 체크아웃하고 공통 계약 → 실행 패�
 
 호스트 실행은 [실행 계약](../code-agent/doc/worker-execution.md)과 [수동 예제](examples/execution/README.md)를 따른다. preflight는 버전만 확인하며 execute는 실제 모델을 호출한다. 자동 시험은 모의 호스트를 사용한다.
 
-구조화 초안·실행 봉투 재검증·문서 발행은 [산출물과 발행](docs/publication.md)을 따른다. `node examples/publication/run.mjs`는 모델 없이 실제 임시 묶음 발행과 재시도를 확인한다. 발행은 승인·단계 이동이 아니다.
+구조화 초안·실행 봉투 재검증·문서 발행과 수신 제안은 [산출물과 발행](docs/publication.md)을 따른다. `node examples/publication/run.mjs`는 모델 없이 실제 임시 묶음 발행·재시도·전체 파일 재검증·수신 제안·중복 차단을 확인한다. 발행과 수신은 승인·단계 이동이 아니다.
 
 ## 구조
 
