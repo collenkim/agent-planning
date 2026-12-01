@@ -88,6 +88,8 @@ export function prepareAcceptance(input: unknown, output: unknown, current: unkn
 }
 export const capabilities = {
   ...v1.capabilities,
+  integrations: { ...v1.capabilities.integrations, codeAgent: true },
+  codeAgent: { roles: ['analysis', 'design', 'plan'], optIn: true, nativeGates: true, automaticApproval: false, externalCritic: false },
   modelExecution: true, execution: executionCapabilities,
   requestVersions: [1, 2], resultVersions: [1, 2], acceptanceVersions: [2],
   deliveryStateVersion: 1,

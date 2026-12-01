@@ -2,7 +2,7 @@
 
 요구사항 분석·설계·구현 및 테스트 계획을 담당한다.
 
-역할 지침, v1/v2 계약, 파일 검증과 Codex·Claude 호스트 실행 CLI를 제공한다. 요구·설계·계획의 원문·근거·AC→작업→TC를 검사하고, 호출자가 허용한 새 묶음에 문서를 발행한다. 기존 프로젝트의 자동 배정·게이트 연결과 실제 모델 품질 검증은 후속 작업이다. 기본 브랜치는 master다.
+역할 지침, v1/v2 계약, 파일 검증과 Codex·Claude 호스트 실행 CLI를 제공한다. 요구·설계·계획의 원문·근거·AC→작업→TC를 검사하고, 호출자가 허용한 새 묶음에 문서를 발행한다. code-agent의 선택 실행은 배정·기존 문서 게이트·수신 저장·질문·중단 복구까지 연결한다. 외부 critic 연결과 실제 모델 품질 검증은 후속 작업이다. 기본 브랜치는 master다.
 
 ## 실행
 
@@ -41,7 +41,7 @@ code-agent를 형제 폴더에 체크아웃하고 공통 계약 → 실행 패�
 - `src/execution.ts`: 검증된 입력·역할·구조화 결과와 실행 봉투 대조.
 - `src/planning-schema.ts`, `src/planning-policy.ts`: 단계별 형식·원문·근거·연결 검사.
 - `src/render.ts`, `src/publication.ts`: 문서 변환·명시적 정책에 따른 묶음 발행.
-- 상세 문서와 `workDocuments`: 현재 역할의 출력만 제공하며 code-agent의 기존 문서 게이트로 읽기 전용 변환·검사가 가능하다. 자동 배정·저장은 후속 작업이다.
+- 상세 문서와 `workDocuments`: 현재 역할의 출력만 제공한다. code-agent의 [외부 계획 워커](../code-agent/doc/planning-worker.md)가 기존 게이트 검사와 배정·수신·문서 저장을 소유한다.
 - `examples/request.json`: 합성 자료 기반 요청.
 - `tests/`: 계약·CLI 검사.
 

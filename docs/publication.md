@@ -1,8 +1,8 @@
 # 요구·설계·계획 산출물과 발행
 
-execute는 구조화 초안을 반환한다. publish는 호출자가 허용한 새 폴더에 문서 묶음을 발행하고 agent-planning.result v2로 변환한다. 기존 code-agent 작업 문서·승인·단계 상태에 반영하는 연결은 별도다.
+execute는 구조화 초안을 반환한다. publish는 호출자가 허용한 새 폴더에 문서 묶음을 발행하고 agent-planning.result v2로 변환한다. code-agent의 선택 어댑터가 검증한 현재 배정의 문서·질문·수신 상태를 반영한다. 승인·단계 이동은 기존 게이트를 따른다.
 
-기존 문서 게이트용 세부 정보는 선택 필드 documentation으로 표현한다. 검증한 수신 제안은 해당 단계의 workDocuments도 반환하며, code-agent의 읽기 전용 변환 함수가 이를 기존 완료 hook 게이트로 검사한다. 자동 배정·문서 저장·승인 처리는 아직 연결하지 않았다.
+기존 문서 게이트용 세부 정보는 선택 필드 documentation으로 표현한다. 검증한 수신 제안은 해당 단계의 workDocuments도 반환하며, code-agent의 읽기 전용 변환 함수가 이를 기존 완료 hook 게이트로 검사한다. 선택 배정·문서 저장·중단 복구는 [외부 계획 워커](../../code-agent/doc/planning-worker.md)에 연결되어 있다. 승인과 외부 critic은 이 워커가 처리하지 않는다.
 
 ## 초안과 검사
 
