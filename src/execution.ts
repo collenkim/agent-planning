@@ -32,10 +32,14 @@ export function currentRequest(input: unknown) {
   if (request.schemaVersion !== 2) throw new ContractError('unsupported-handoff-version', '계획 실행과 발행에는 v2 요청이 필요합니다.');
   return request;
 }
-export function planningJob(request: ReturnType<typeof currentRequest>, documents: ReturnType<typeof captureContext>['documents']) {
+export function planningJob(request: ReturnType<typeof currentRequest>, documents: ReturnType<typeof captureContext>['documents'], numbered = true) {
   const role = readFileSync(new URL('../../roles/' + request.phase + '.md', import.meta.url), 'utf8');
   const policy = readFileSync(new URL('../../roles/planning-policy.md', import.meta.url), 'utf8');
-  return { instructions: role + '\n\n' + policy, input: { request, documents },
+  const guide = numbered ? '\n짧은 문서에서 제공되는 보조 표 lines는 줄 번호와 해당 줄의 전체 원문이다. 인용할 때 artifactId는 문서 id를 사용하고 quote에는 줄 번호 없이 text를 공백까지 그대로 복사한다. 앞 단계 초안의 requirements와 decisions는 재작성하지 않는다.' : '';
+  const inputs = numbered ? documents.map(({ text, ...ref }) => ({
+    ...ref, text, ...(text.length <= 8192 ? { lines: text.replace(/\r\n?/g, '\n').split('\n').map((line, index) => ({ line: index + 1, text: line })) } : {}),
+  })) : documents;
+  return { instructions: role + '\n\n' + policy + guide, input: { request, documents: inputs },
     // 저장된 v2는 생략을 허용하지만 새 호스트 출력은 모든 속성을 명시한다. 상세 문서가 없으면 null이다.
     outputSchema: z.toJSONSchema(PlanningDraftSchema.extend({ documentation: PlanningDocumentationSchema.nullable() }), { target: 'draft-7' }) };
 }
@@ -60,7 +64,8 @@ export function verifyExecution(input: unknown, value: unknown, policy: unknown)
   if (envelope.origin === 'model') {
     const execution = envelope.execution;
     if (!envelope.modelCalled || !execution || missingInputs(request).length || execution.runId !== envelope.resultId ||
-        execution.promptHash !== contentHash(planningJob(request, captured.documents)) || execution.outputHash !== contentHash(draft) ||
+        (execution.promptHash !== contentHash(planningJob(request, captured.documents)) &&
+         execution.promptHash !== contentHash(planningJob(request, captured.documents, false))) || execution.outputHash !== contentHash(draft) ||
         Date.parse(execution.finishedAt) < Date.parse(execution.startedAt) || (execution.host === 'codex' && !execution.turnId)) mismatch();
   } else if (envelope.modelCalled || envelope.execution || !missingInputs(request).length ||
       contentHash(draft) !== contentHash(readinessDraft(request))) mismatch();
@@ -75,7 +80,10 @@ export async function execute(input: unknown, policy: unknown, configValue: unkn
   let output: unknown;
   if (missingInputs(request).length) output = readinessDraft(request);
   else {
-    host = await executeJson(config, planningJob(request, captured.documents), signal);
+    // 줄 번호 표 때문에 기존 입력이 한도를 넘을 때는 검증된 원문 형식을 유지한다.
+    const job = planningJob(request, captured.documents);
+    const bytes = Buffer.byteLength(JSON.stringify(job.input)) + Buffer.byteLength(job.instructions) + Buffer.byteLength(JSON.stringify(job.outputSchema));
+    host = await executeJson(config, bytes <= config.maxPromptBytes ? job : planningJob(request, captured.documents, false), signal);
     output = host.output;
   }
   const draft = evaluateDraft(request, output, captured.documents);

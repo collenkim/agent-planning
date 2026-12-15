@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ArtifactError, type ArtifactPolicy } from '@code-agent/worker-contracts/artifacts';
-import { ContractError } from '@code-agent/worker-contracts';
-import { RuntimeError, type HostConfig } from '@code-agent/worker-runtime';
+import { ContractError, contentHash } from '@code-agent/worker-contracts';
+import { captureContext, RuntimeError, type HostConfig } from '@code-agent/worker-runtime';
 import { requestHash } from '../src/contracts.js';
-import { execute } from '../src/execution.js';
+import { execute, planningJob, verifyExecution } from '../src/execution.js';
 import { PlanningError } from '../src/planning-schema.js';
 import { readyDraft } from './planning-fixture.js';
 
@@ -46,6 +46,23 @@ function fixture(t: TestContext, output: unknown, kind: HostConfig['kind'] = 'co
 }
 
 const ready = readyDraft();
+test('줄 번호는 원문을 보존하며 한도를 넘으면 기존 형식의 해시로 재검증한다', async t => {
+  const f = fixture(t, ready);
+  const { documents } = captureContext(requestHash(f.request), f.request.artifacts, f.policy, 1024 * 1024);
+  const job = planningJob(f.request, documents);
+  const first = job.input.documents[0]!;
+  assert.equal(first.text, documents[0]!.text);
+  assert.ok('lines' in first);
+  assert.deepEqual(first.lines, [{ line: 1, text: '검증된 문서' }, { line: 2, text: '한글' }, { line: 3, text: '' }]);
+  const raw = planningJob(f.request, documents, false);
+  const maxPromptBytes = Buffer.byteLength(JSON.stringify(raw.input)) + Buffer.byteLength(raw.instructions) + Buffer.byteLength(JSON.stringify(raw.outputSchema));
+  const result = await execute(f.request, f.policy, { ...f.config, maxPromptBytes });
+  assert.equal(result.execution!.promptHash, contentHash(raw));
+  verifyExecution(f.request, result, f.policy);
+  result.execution!.promptHash = contentHash({ changed: true });
+  assert.throws(() => verifyExecution(f.request, result, f.policy), code('planning-execution-mismatch'));
+});
+
 for (const kind of ['codex', 'claude'] as const) {
   test(kind + ': verified bytes produce an inline draft without publication', async t => {
     const f = fixture(t, ready, kind);
