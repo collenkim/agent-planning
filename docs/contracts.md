@@ -31,6 +31,21 @@ capabilities의 integrations.codeAgent는 true다. codeAgent 필드는 analysis�
 
 stdout은 JSON 하나다. 종료 코드는 성공 0, JSON·계약·호스트 실행 오류 1, 사용법 오류 2, 파일 접근 오류 3이다. validate는 status: valid, validation: contract-only를 반환한다. prepare-acceptance는 status: eligible, validation: delivery-contract-only와 expectedRevision·expectedStateHash·nextState를 반환한다. 입력 파일은 수정하지 않는다.
 
+### 연동 계획 오류
+
+`.worker-context/context.json`이 있는 ready 계획의 작업 배정 검사에서 실패하면 기존 `code`와 함께 `taskIssue`를 제공한다. 예를 들어 T1 소유 파일을 T2에 다시 배정한 경우 다음과 같이 응답한다.
+
+```json
+{
+  "status": "error",
+  "code": "planning-reference-invalid",
+  "taskIssue": { "kind": "duplicate-owner", "taskId": "T2" },
+  "message": "요구·기준·설계·작업·파일·테스트의 연결을 확인하세요."
+}
+```
+
+`duplicate-owner`는 두 번째 소유 작업, `dependency-order`는 선행 작업보다 앞에 놓인 작업, `stage-order`는 단계 순서를 어긴 작업을 가리킨다. 세 경우 모두 `planning-reference-invalid`다. 해당 작업의 요구에 파일 또는 수락 기준이 빠지면 `planning-coverage-missing`에 `task-coverage`를 붙인다. 경로와 원문은 포함하지 않는다. 다른 오류나 이전 버전의 응답에는 `taskIssue`가 없을 수 있다.
+
 ## 참조
 
 같은 두 응답의 `reviewQuestions[]`는 검토자가 확인할 후보 목록이다. 예를 들어 “거부 시 잔액 유지”에 대한 수락 기준은 있고 연결한 실패 테스트가 없으면 다음 항목이 생긴다.

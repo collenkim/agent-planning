@@ -78,6 +78,7 @@ try {
   // 입력 본문과 파일 경로를 오류 메시지에 복사하지 않는다.
   const known = error instanceof ContractError || error instanceof ArtifactError || error instanceof RuntimeError || error instanceof PlanningError;
   output({ status: 'error', code: known ? error.code : fileError ? 'input-unreadable' : 'invalid-contract',
+    ...(error instanceof PlanningError && error.taskIssue ? { taskIssue: error.taskIssue } : {}),
     message: known ? error.message : fileError ? '입력 파일을 읽을 수 없습니다.' : 'JSON 형식과 요청·결과의 연결을 확인하세요.' });
   process.exitCode = fileError ? 3 : 1;
 }

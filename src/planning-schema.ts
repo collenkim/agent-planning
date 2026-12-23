@@ -71,10 +71,15 @@ export const PlanningDraftSchema = z.strictObject({
   documentation: PlanningDocumentationSchema.nullable().optional(),
 });
 export type PlanningDraft = z.infer<typeof PlanningDraftSchema>;
+export interface PlanningTaskIssue {
+  kind: 'duplicate-owner' | 'dependency-order' | 'stage-order' | 'task-coverage';
+  taskId: string;
+}
 export class PlanningError extends Error {
   constructor(readonly code: 'planning-draft-invalid' | 'planning-reference-invalid' | 'planning-evidence-mismatch' |
     'planning-coverage-missing' | 'planning-execution-mismatch' | 'publication-policy-invalid' |
-    'publication-busy' | 'publication-conflict' | 'publication-io-failed' | 'publication-limit') {
+    'publication-busy' | 'publication-conflict' | 'publication-io-failed' | 'publication-limit',
+    readonly taskIssue?: PlanningTaskIssue) {
     const messages: Record<typeof code, string> = {
       'planning-draft-invalid': '계획 초안의 역할·상태·업무 형식을 확인하세요.',
       'planning-reference-invalid': '요구·기준·설계·작업·파일·테스트의 연결을 확인하세요.',

@@ -149,15 +149,20 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
       let lastStage = -1;
       for (const [index, task] of plan.tasks.entries()) {
         const stage = stages.indexOf(task.stage);
-        if (stage < lastStage || task.dependsOn.some(id => tasks.indexOf(id) >= index)) fail('planning-reference-invalid');
+        if (stage < lastStage) throw new PlanningError('planning-reference-invalid', { kind: 'stage-order', taskId: task.id });
+        if (task.dependsOn.some(id => tasks.indexOf(id) >= index)) {
+          throw new PlanningError('planning-reference-invalid', { kind: 'dependency-order', taskId: task.id });
+        }
         lastStage = stage;
         for (const path of task.files) {
-          if (owners.has(path)) fail('planning-reference-invalid');
+          if (owners.has(path)) throw new PlanningError('planning-reference-invalid', { kind: 'duplicate-owner', taskId: task.id });
           owners.add(path);
         }
         for (const key of task.requirements) {
           if (!plan.files.some(file => task.files.includes(file.path) && file.requirements.includes(key)) ||
-              !task.acceptance.some(id => id.startsWith('AC-' + key + '-'))) fail('planning-coverage-missing');
+              !task.acceptance.some(id => id.startsWith('AC-' + key + '-'))) {
+            throw new PlanningError('planning-coverage-missing', { kind: 'task-coverage', taskId: task.id });
+          }
         }
       }
     }
