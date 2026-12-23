@@ -24,6 +24,7 @@
     "README.md"
   ],
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test --test-concurrency=4 \"dist/tests/*.test.js\"",
     "test:commit": "node --test scripts/git/commit-message.test.mjs"

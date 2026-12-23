@@ -8,6 +8,17 @@
 
 Node.js `>=24.19.0 <25`를 사용한다.
 
+첫 설치와 업데이트 후에는 저장소 루트에서 `npm.cmd run doctor`로 확인한다. 빌드 전에도 실행할 수 있다. 실패하면 첫 조치부터 수행하고 같은 명령으로 다음 항목을 확인한다.
+
+| 진단 결과 | 조치 |
+|---|---|
+| 공통 패키지 소스 또는 빌드 누락 | 형제 폴더의 code-agent를 확인하고 아래 순서로 worker-contracts, worker-runtime을 빌드한다. |
+| 설치 버전 또는 연결 불일치 | 이 저장소에서 아래의 `ci` 명령으로 잠금 파일의 의존성을 복원한다. |
+| 워커 빌드 누락 | `npm.cmd run build` 후 다시 진단한다. |
+| 필수 명령 불일치 | `capabilities`에서 v2 수신과 `prepare-publication-acceptance` 지원을 확인하고 호환되는 공통 패키지와 워커를 다시 빌드한다. |
+
+PASS는 로컬 설치와 기능 조회 성공을 의미한다. 진단은 호스트에 연결하거나 모델을 실행하지 않는다.
+
 ```powershell
 npm.cmd --prefix ../code-agent/packages/worker-contracts ci --ignore-scripts --no-audit --no-fund
 npm.cmd --prefix ../code-agent/packages/worker-contracts run build
