@@ -7,6 +7,7 @@ import { captureContext, executeJson, hostConfig, RuntimeError, type HostResult 
 import { validateRequest, requestHash } from './contracts.js';
 import { PlanningDraftSchema, PlanningDocumentationSchema, PlanningError } from './planning-schema.js';
 import { evaluateDraft, missingInputs, readinessDraft, traceOf } from './planning-policy.js';
+import { coverageQuestions } from './coverage-questions.js';
 
 export { PlanningDraftSchema, type PlanningDraft } from './planning-schema.js';
 const count = z.number().int().min(0).nullable();
@@ -47,7 +48,8 @@ export function verifyDraft(input: unknown, value: unknown, policy: unknown) {
   const request = currentRequest(input);
   const captured = captureContext(requestHash(request), request.artifacts, policy, 1024 * 1024);
   const draft = evaluateDraft(request, value, captured.documents);
-  return { draft, draftHash: contentHash(draft), verification: captured.verification, trace: traceOf(draft) };
+  return { draft, draftHash: contentHash(draft), verification: captured.verification, trace: traceOf(draft),
+    ...coverageQuestions(draft) };
 }
 /** JSON만으로 실행 출처를 인증하지 않는다. 호출자가 직접 실행해 받은 봉투를 대조한다. */
 export function verifyExecution(input: unknown, value: unknown, policy: unknown): PlanningExecution {

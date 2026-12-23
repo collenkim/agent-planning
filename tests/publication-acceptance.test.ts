@@ -19,6 +19,8 @@ test('모든 단계의 실행·발행 전체를 재검증하며 수신 상태와
     const path = join(f.root, published.publication.bundle, 'publication.json');
     const before = fs.statSync(path).mtimeMs, state = structuredClone(f.current);
     const proposal = accept(f);
+    assert.deepEqual(proposal.reviewQuestions, []);
+    assert.equal(proposal.reviewQuestionsTruncated, false);
     assert.deepEqual(proposal.result, published.result);
     assert.deepEqual(proposal.draft, f.draft);
     assert.equal(proposal.envelopeHash, contentHash(f.envelope));

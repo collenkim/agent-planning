@@ -93,6 +93,7 @@ export class PlanningError extends Error {
 export const planningCapabilities = {
   draftVersions: [2], executionVersions: [2], publicationVersion: 1,
   traceability: ['source-quotes', 'requirements', 'acceptance', 'tasks', 'files', 'test-cases'],
+  advisoryReviewQuestions: true,
   publication: 'caller-authorized-immutable-bundle', stateWrites: false, liveQualityValidated: false,
   publicationAcceptance: 'execution-and-complete-bundle',
   documentationVersions: [1], workDocumentProjectionVersion: 1,

@@ -33,6 +33,14 @@ stdout은 JSON 하나다. 종료 코드는 성공 0, JSON·계약·호스트 실
 
 ## 참조
 
+같은 두 응답의 `reviewQuestions[]`는 검토자가 확인할 후보 목록이다. 예를 들어 “거부 시 잔액 유지”에 대한 수락 기준은 있고 연결한 실패 테스트가 없으면 다음 항목이 생긴다.
+
+```json
+{"requirement":"R1","quoteIndex":0,"clause":"거부 시 잔액 유지","category":"failure","criterionIds":["AC-R1-2"],"missing":"test","question":"잔액 유지 조건을 어떤 연결된 테스트에서 확인하나요?"}
+```
+
+`quoteIndex`는 해당 요구의 sourceQuotes에서 0부터 센다. `clause`는 240자까지 표시한다. 수락 기준이 없으면 `missing`은 `acceptance`이고 기준 ID 목록은 비어 있다. 최대 64건이며 추가 후보가 있으면 `reviewQuestionsTruncated`가 true다. 기존 초안·질문·영수증과 승인 판정은 바꾸지 않는다.
+
 `verify-draft`와 `prepare-publication-acceptance` 응답의 `trace[]`는 요구 ID와 원문 인용, 각 수락 기준의 기대 결과, 연결된 작업과 테스트 ID·유형을 담는다. 계획 전에는 작업 배열이 비어 있다. 이 값은 검토용으로 초안에서 계산하며 영수증 해시에는 추가하지 않는다.
 
 Artifact는 id·projectId·kind·path·revision·sha256을 갖는다. kind는 request, policy, contract, code, requirements, design, plan, test-spec, verification, diff 중 하나다. path는 저장소 기준 슬래시 상대 경로다. 절대 경로·상위 이동·역슬래시·콜론·빈 경로 조각을 거부한다. revision은 호출자의 커밋 또는 스냅샷 식별자이고 sha256은 소문자 64자리다.
