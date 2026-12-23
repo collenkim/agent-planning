@@ -178,6 +178,7 @@ export function preparePublicationAcceptance(input: unknown, output: unknown, cu
   const proposal = prepareAcceptance(layout.request, layout.result, current);
   const verified = inspectPublication(layout, inputPolicy);
   assertCurrentDelivery(current, proposal.expectedRevision, proposal.expectedStateHash);
-  return { ...proposal, ...verified, trace: traceOf(verified.draft), ...coverageQuestions(verified.draft),
+  return { ...proposal, ...verified, traceVersion: 1, draftHash: layout.envelope.draftHash,
+    trace: traceOf(verified.draft), ...coverageQuestions(verified.draft),
     workDocuments: renderWorkDocuments(layout.request, layout.envelope.draft) };
 }

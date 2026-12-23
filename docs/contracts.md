@@ -58,6 +58,10 @@ stdout은 JSON 하나다. 종료 코드는 성공 0, JSON·계약·호스트 실
 
 `verify-draft`와 `prepare-publication-acceptance` 응답의 `trace[]`는 요구 ID와 원문 인용, 각 수락 기준의 기대 결과, 연결된 작업과 테스트 ID·유형을 담는다. 계획 전에는 작업 배열이 비어 있다. 이 값은 검토용으로 초안에서 계산하며 영수증 해시에는 추가하지 않는다.
 
+두 명령은 `traceVersion: 1`과 `draftHash`를 반환한다. 지원 버전은 `capabilities`의 `planning.traceVersions`에서 확인한다. v2 계획 요청과 보관한 응답을 `readPlanTrace(request, response)`에 전달하면 요청 해시와 초안 해시를 대조하고 초안에서 다시 계산한 연결이 저장된 값과 같은지 확인한다. 결과가 포함된 경우 요청·결과의 배정과 상태도 대조한다.
+
+예를 들어 `ready`인 계획은 `trace[0].acceptance[0].tasks[0].tests[0].id`로 첫 테스트 ID를 조회할 수 있다. 자료나 결정이 필요한 계획은 `status`와 `questions`에 상태와 질문 ID를 반환하고 `trace`는 비워 둔다. 결과가 없는 초안의 `resultId`는 null이다. 이전 응답에 버전이 없으면 원본 입력으로 검증 응답을 다시 구한다. 보관본 대조만으로 제출자의 신원, 현재 파일, 승인이나 테스트 성공을 판정할 수 없다.
+
 Artifact는 id·projectId·kind·path·revision·sha256을 갖는다. kind는 request, policy, contract, code, requirements, design, plan, test-spec, verification, diff 중 하나다. path는 저장소 기준 슬래시 상대 경로다. 절대 경로·상위 이동·역슬래시·콜론·빈 경로 조각을 거부한다. revision은 호출자의 커밋 또는 스냅샷 식별자이고 sha256은 소문자 64자리다.
 
 validate 명령은 형식만 검사한다. verify 명령은 별도 정책으로 허용한 프로젝트·경로·개정과 실제 파일 바이트를 대조하며 심볼릭 링크·junction·하드 링크를 거부한다. Artifact는 agent-knowledge ItemRef와 다른 계약이다. 입력은 명시적으로 허용한 다른 프로젝트의 근거도 담을 수 있다. examples/v2는 형식 예제, examples/artifacts는 실제 파일 검증 예제다.

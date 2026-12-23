@@ -96,6 +96,7 @@ export class PlanningError extends Error {
   }
 }
 export const planningCapabilities = {
+  traceVersions: [1],
   draftVersions: [2], executionVersions: [2], publicationVersion: 1,
   traceability: ['source-quotes', 'requirements', 'acceptance', 'tasks', 'files', 'test-cases'],
   advisoryReviewQuestions: true,
