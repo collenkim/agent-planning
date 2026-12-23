@@ -6,7 +6,7 @@ import { FileArtifactSchema } from '@code-agent/worker-contracts/artifacts';
 import { captureContext, executeJson, hostConfig, RuntimeError, type HostResult } from '@code-agent/worker-runtime';
 import { validateRequest, requestHash } from './contracts.js';
 import { PlanningDraftSchema, PlanningDocumentationSchema, PlanningError } from './planning-schema.js';
-import { evaluateDraft, missingInputs, readinessDraft } from './planning-policy.js';
+import { evaluateDraft, missingInputs, readinessDraft, traceOf } from './planning-policy.js';
 
 export { PlanningDraftSchema, type PlanningDraft } from './planning-schema.js';
 const count = z.number().int().min(0).nullable();
@@ -47,7 +47,7 @@ export function verifyDraft(input: unknown, value: unknown, policy: unknown) {
   const request = currentRequest(input);
   const captured = captureContext(requestHash(request), request.artifacts, policy, 1024 * 1024);
   const draft = evaluateDraft(request, value, captured.documents);
-  return { draft, draftHash: contentHash(draft), verification: captured.verification };
+  return { draft, draftHash: contentHash(draft), verification: captured.verification, trace: traceOf(draft) };
 }
 /** JSON만으로 실행 출처를 인증하지 않는다. 호출자가 직접 실행해 받은 봉투를 대조한다. */
 export function verifyExecution(input: unknown, value: unknown, policy: unknown): PlanningExecution {
@@ -63,12 +63,12 @@ export function verifyExecution(input: unknown, value: unknown, policy: unknown)
   if (envelope.draftHash !== contentHash(draft) || contentHash(envelope.verification) !== contentHash(captured.verification)) mismatch();
   if (envelope.origin === 'model') {
     const execution = envelope.execution;
-    if (!envelope.modelCalled || !execution || missingInputs(request).length || execution.runId !== envelope.resultId ||
+    if (!envelope.modelCalled || !execution || missingInputs(request, captured.documents).length || execution.runId !== envelope.resultId ||
         (execution.promptHash !== contentHash(planningJob(request, captured.documents)) &&
          execution.promptHash !== contentHash(planningJob(request, captured.documents, false))) || execution.outputHash !== contentHash(draft) ||
         Date.parse(execution.finishedAt) < Date.parse(execution.startedAt) || (execution.host === 'codex' && !execution.turnId)) mismatch();
-  } else if (envelope.modelCalled || envelope.execution || !missingInputs(request).length ||
-      contentHash(draft) !== contentHash(readinessDraft(request))) mismatch();
+  } else if (envelope.modelCalled || envelope.execution || !missingInputs(request, captured.documents).length ||
+      contentHash(draft) !== contentHash(readinessDraft(request, captured.documents))) mismatch();
   return envelope;
 }
 export async function execute(input: unknown, policy: unknown, configValue: unknown, signal?: AbortSignal): Promise<PlanningExecution> {
@@ -78,7 +78,7 @@ export async function execute(input: unknown, policy: unknown, configValue: unkn
   const captured = captureContext(hash, request.artifacts, policy, config.maxPromptBytes);
   let host: HostResult | null = null;
   let output: unknown;
-  if (missingInputs(request).length) output = readinessDraft(request);
+  if (missingInputs(request, captured.documents).length) output = readinessDraft(request, captured.documents);
   else {
     // 줄 번호 표 때문에 기존 입력이 한도를 넘을 때는 검증된 원문 형식을 유지한다.
     const job = planningJob(request, captured.documents);

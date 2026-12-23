@@ -8,13 +8,20 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 const sameSet = (left: string[], right: string[]) => unique(left) && unique(right) && left.length === right.length && left.every(value => right.includes(value));
 const lines = (text: string) => text.replace(/\r\n?/g, '\n').split('\n');
 
-export function missingInputs(request: PlanningRequestV2): string[] {
+export function missingInputs(request: PlanningRequestV2, documents: Documents): string[] {
   const required = request.phase === 'requirements' ? [] : request.phase === 'design' ? ['requirements'] : ['requirements', 'design'];
-  return required.filter(kind => !request.artifacts.some(artifact => artifact.kind === kind));
+  for (const doc of documents) {
+    if (!required.includes(doc.kind) || !doc.path.startsWith('.worker-context/') || !doc.path.endsWith('.draft.json')) continue;
+    let raw: unknown;
+    try { raw = JSON.parse(doc.text); } catch { fail('planning-reference-invalid'); }
+    const previous = PlanningDraftSchema.safeParse(raw);
+    if (!previous.success || previous.data.phase !== doc.kind || previous.data.status !== 'ready') fail('planning-reference-invalid');
+  }
+  return required.filter(kind => !documents.some(doc => doc.kind === kind && doc.text.trim()));
 }
-export function readinessDraft(request: PlanningRequestV2): PlanningDraft {
+export function readinessDraft(request: PlanningRequestV2, documents: Documents): PlanningDraft {
   return { schema: 'agent-planning.draft', schemaVersion: 2, phase: request.phase,
-    status: 'needs-context', questions: missingInputs(request).map((kind, index) => ({
+    status: 'needs-context', questions: missingInputs(request, documents).map((kind, index) => ({
       id: 'Q-' + (index + 1), question: kind + ' 자료를 제공해 주세요.', reason: '이 단계의 선행 산출물이 없습니다.',
     })), assumptions: [], requirements: [], decisions: [], plan: null, testCases: [] };
 }
@@ -25,7 +32,7 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
   if (!parsed.success) fail('planning-draft-invalid');
   const draft = parsed.data;
   if (draft.phase !== request.phase || (draft.status === 'ready' ? draft.questions.length > 0 : !draft.questions.length) ||
-      (draft.status === 'ready' && missingInputs(request).length) ||
+      (draft.status === 'ready' && missingInputs(request, documents).length) ||
       !unique(draft.questions.map(item => item.id))) fail('planning-draft-invalid');
   const requirements = draft.requirements.map(item => item.id);
   const acceptance = draft.requirements.flatMap(item => item.acceptance.map(ac => ac.id));
@@ -136,6 +143,24 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
       visiting.delete(id); visited.add(id);
     };
     tasks.forEach(visit);
+    // 독립 발행과 달리 호출자의 실행 순서와 파일 소유 조건이 있는 배정이다.
+    if (draft.status === 'ready' && documents.some(doc => doc.kind === 'contract' && doc.path === '.worker-context/context.json')) {
+      const owners = new Set<string>();
+      let lastStage = -1;
+      for (const [index, task] of plan.tasks.entries()) {
+        const stage = stages.indexOf(task.stage);
+        if (stage < lastStage || task.dependsOn.some(id => tasks.indexOf(id) >= index)) fail('planning-reference-invalid');
+        lastStage = stage;
+        for (const path of task.files) {
+          if (owners.has(path)) fail('planning-reference-invalid');
+          owners.add(path);
+        }
+        for (const key of task.requirements) {
+          if (!plan.files.some(file => task.files.includes(file.path) && file.requirements.includes(key)) ||
+              !task.acceptance.some(id => id.startsWith('AC-' + key + '-'))) fail('planning-coverage-missing');
+        }
+      }
+    }
     for (const tc of draft.testCases) {
       reference(tc.acceptance, acceptance); reference(tc.tasks, tasks);
       if (tc.acceptance.some(id => !tc.tasks.some(task => plan.tasks.find(item => item.id === task)!.acceptance.includes(id)))) fail('planning-reference-invalid');
@@ -153,4 +178,18 @@ export function evaluateDraft(request: PlanningRequestV2, value: unknown, docume
     }
   }
   return draft;
+}
+
+/** 연결을 열람하기 위한 파생 정보다. 의미상 충분성은 검토자가 확인한다. */
+export function traceOf(draft: PlanningDraft) {
+  return draft.requirements.map(requirement => ({
+    requirement: requirement.id, sourceQuotes: requirement.sourceQuotes,
+    acceptance: requirement.acceptance.map(ac => ({
+      id: ac.id, expected: ac.then,
+      tasks: draft.plan?.tasks.filter(task => task.acceptance.includes(ac.id)).map(task => ({
+        id: task.id, tests: draft.testCases.filter(tc => tc.tasks.includes(task.id) && tc.acceptance.includes(ac.id))
+          .map(tc => ({ id: tc.id, category: tc.category })),
+      })) ?? [],
+    })),
+  }));
 }

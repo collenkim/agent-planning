@@ -1,5 +1,9 @@
 # 요구·설계·계획 산출물과 발행
 
+설계는 요구 문서, 계획은 요구·설계 문서가 필요하다. 해당 종류의 자료가 없거나 모두 공백이면 호스트를 부르기 전에 `needs-context` 질문을 만든다. 선행 `.worker-context/*.draft.json`은 JSON·스키마·단계·ready 여부가 맞아야 한다. 손상된 구조화 입력은 `planning-reference-invalid`로 거절한다.
+
+계약으로 `.worker-context/context.json`을 받은 ready 계획은 한 파일에 한 작업만 배정한다. 작업은 단계 순서를 지키고 의존 대상 뒤에 둔다. 각 작업의 요구마다 그 작업에 속한 파일과 수락 기준을 모두 연결한다. 검토 시 `trace`에서 원문·기대 결과·작업·테스트 유형을 함께 대조한다.
+
 execute는 구조화 초안을 반환한다. publish는 호출자가 허용한 새 폴더에 문서 묶음을 발행하고 agent-planning.result v2로 변환한다. code-agent의 선택 어댑터가 검증한 현재 배정의 문서·질문·수신 상태를 반영한다. 승인·단계 이동은 기존 게이트를 따른다.
 
 기존 문서 게이트용 세부 정보는 선택 필드 documentation으로 표현한다. 검증한 수신 제안은 해당 단계의 workDocuments도 반환하며, code-agent의 읽기 전용 변환 함수가 이를 기존 완료 hook 게이트로 검사한다. 선택 배정·문서 저장·중단 복구는 [외부 계획 워커](../../code-agent/doc/planning-worker.md)에 연결되어 있다. 승인과 외부 critic은 이 워커가 처리하지 않는다.

@@ -159,6 +159,15 @@ test('whitespace-only requirement text cannot become ready drafts', async t => {
   await assert.rejects(execute(f.request, f.policy, f.config), code('planning-draft-invalid'));
 });
 
+test('공백뿐인 선행 문서는 모델 호출 없이 자료를 요청하고 같은 봉투를 재검증한다', async t => {
+  const f = fixture(t, ready, 'codex', Buffer.from(' \r\n\t'));
+  const result = await execute(f.request, f.policy, f.config);
+  assert.equal(result.modelCalled, false);
+  assert.equal(result.draft.questions.length, 2);
+  assert.equal(fs.existsSync(f.audit), false);
+  assert.deepEqual(verifyExecution(f.request, result, f.policy), result);
+});
+
 test('missing phase inputs returns questions without invoking the host', async t => {
   const f = fixture(t, ready);
   f.request.artifacts = [];

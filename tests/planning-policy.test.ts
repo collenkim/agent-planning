@@ -11,6 +11,41 @@ import { PlanningError, type PlanningDraft } from '../src/planning-schema.js';
 import { publicationFixture, readyDraft } from './planning-fixture.js';
 
 const code = (name: string) => (error: unknown) => error instanceof PlanningError && error.code === name;
+test('연동은 단일 파일 소유와 선행 순서 및 작업별 요구 연결을 검사한다', t => {
+  const f = publicationFixture(t);
+  const docs = captureContext(requestHash(f.request), f.request.artifacts, f.inputPolicy, 65536).documents;
+  docs.push({ ...docs[0], id: 'context', kind: 'contract', path: '.worker-context/context.json', text: '{}' });
+  const plan = f.draft.plan!;
+  const second = { ...plan.tasks[0], id: 'T2', dependsOn: ['T1'] };
+  plan.tasks.push(second);
+  f.draft.testCases[0].tasks.push('T2');
+  const check = () => evaluateDraft(f.request, f.draft, docs);
+  assert.throws(check, code('planning-reference-invalid'));
+  second.files = ['src/another.ts'];
+  plan.files.push({ ...plan.files[0], path: second.files[0] });
+  assert.deepEqual(check(), f.draft);
+  assert.equal(verifyDraft(f.request, f.draft, f.inputPolicy).trace[0].acceptance[0].tasks[1].tests[0].category, 'normal');
+  plan.tasks.reverse();
+  assert.throws(check, code('planning-reference-invalid'));
+  plan.tasks.reverse();
+  const r = f.draft.requirements[0];
+  f.draft.requirements.push({ ...r, id: 'R2', acceptance: [{ ...r.acceptance[0], id: 'AC-R2-1' }] });
+  f.draft.decisions[0].requirements.push('R2');
+  second.requirements = ['R1', 'R2'];
+  plan.tasks[0].requirements = ['R1','R2'];
+  plan.files[0].requirements = ['R1','R2'];
+  plan.tasks[0].acceptance = ['AC-R1-1', 'AC-R2-1'];
+  f.draft.testCases[0].acceptance.push('AC-R2-1');
+  assert.throws(check, code('planning-coverage-missing'));
+  plan.files[1].requirements = ['R1', 'R2'];
+  assert.throws(check, code('planning-coverage-missing'));
+  second.acceptance = ['AC-R1-1','AC-R2-1'];
+  assert.deepEqual(check(), f.draft);
+  docs[0].path = '.worker-context/analysis.draft.json';
+  docs[0].text = '{';
+  assert.throws(check, code('planning-reference-invalid'));
+});
+
 test('세 역할은 원문·검증한 근거·단계별 연결을 검사한다', t => {
   for (const phase of ['requirements', 'design', 'plan'] as const) {
     const f = publicationFixture(t, phase);

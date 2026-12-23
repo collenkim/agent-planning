@@ -9,6 +9,7 @@ import { prepareAcceptance, requestHash, validateResult } from './contracts.js';
 import { currentRequest, PlanningExecutionSchema, verifyExecution } from './execution.js';
 import { renderDocuments, renderWorkDocuments } from './render.js';
 import { PlanningError } from './planning-schema.js';
+import { traceOf } from './planning-policy.js';
 
 export const PublicationPolicySchema = z.strictObject({
   schema: z.literal('agent-planning.publication-policy'), schemaVersion: z.literal(1),
@@ -176,5 +177,5 @@ export function preparePublicationAcceptance(input: unknown, output: unknown, cu
   const proposal = prepareAcceptance(layout.request, layout.result, current);
   const verified = inspectPublication(layout, inputPolicy);
   assertCurrentDelivery(current, proposal.expectedRevision, proposal.expectedStateHash);
-  return { ...proposal, ...verified, workDocuments: renderWorkDocuments(layout.request, layout.envelope.draft) };
+  return { ...proposal, ...verified, trace: traceOf(verified.draft), workDocuments: renderWorkDocuments(layout.request, layout.envelope.draft) };
 }
